@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "OM Suite Mail Bridge",
-  "version": "2.0.1",
-  "description": "Sends OM Suite mail (Mail Center, Bill Mail) through your own Thunderbird account and matches historical Sent mails for recipients.",
+  "version": "2.1.0",
+  "description": "Sends OM Suite mail (Mail Center, Bill Mail) through your own Thunderbird account, matches historical Sent mails for recipients, and opens CN Query for any docket number.",
   "browser_specific_settings": {
     "gecko": {
       "id": "om-suite-bridge@omlogistics.local",
@@ -19,13 +19,17 @@
     "notifications",
     "http://127.0.0.1/*",
     "http://localhost/*",
-    "https://*.onrender.com/*"
+    "https://*.onrender.com/*",
+    "messagesModify",
+    "menus",
+    "https://*.netlify.app/*"
   ],
   "background": {
     "scripts": [
-      "background.js"
+      "background.js",
+      "cn-bg.js"
     ],
-    "persistent": false
+    "persistent": true
   },
   "options_ui": {
     "page": "options.html",

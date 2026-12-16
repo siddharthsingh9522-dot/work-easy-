@@ -50,4 +50,11 @@ document.getElementById('poll').onclick = async () => {
 };
 document.getElementById('options').onclick = () => messenger.runtime.openOptionsPage();
 
+async function cnGo() {
+  await messenger.runtime.sendMessage({ type: 'cn-open', cn: document.getElementById('cnIn').value.trim() });
+  window.close();
+}
+document.getElementById('cnGo').onclick = cnGo;
+document.getElementById('cnIn').addEventListener('keydown', e => { if (e.key === 'Enter') cnGo(); });
+
 render();

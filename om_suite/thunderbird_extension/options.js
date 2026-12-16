@@ -126,3 +126,32 @@ document.getElementById('test').onclick = async () => { await save(); const r = 
 document.getElementById('poll').onclick = async () => { await save(); await messenger.runtime.sendMessage({ type: 'pollNow' }); status('Poll triggered. Check web app status/history.'); };
 
 load();
+
+// ---- CN Query settings (v2.1) ----
+const CN_D = { cnApiUrl: 'https://ratecorrect.netlify.app/api/cn/{cn}', cnAccessKey: '', cnLinkify: true, cnPattern: '\\b\\d{12,13}\\b' };
+async function loadCn() {
+  const s = { ...CN_D, ...await messenger.storage.local.get(CN_D) };
+  document.getElementById('cnApiUrl').value = s.cnApiUrl;
+  document.getElementById('cnAccessKey').value = s.cnAccessKey;
+  document.getElementById('cnPattern').value = s.cnPattern;
+  document.getElementById('cnLinkify').checked = !!s.cnLinkify;
+}
+document.getElementById('saveCn').onclick = async () => {
+  const say = t => { document.getElementById('cnStatus').textContent = t; };
+  const url = document.getElementById('cnApiUrl').value.trim() || CN_D.cnApiUrl;
+  const pat = document.getElementById('cnPattern').value.trim() || CN_D.cnPattern;
+  try { new RegExp(pat); } catch (e) { return say('CN pattern (regex) galat hai: ' + e.message); }
+  let host;
+  try { host = new URL(url.split('{cn}').join('x')).hostname; } catch (e) { return say('API URL galat hai'); }
+  if (!/\.netlify\.app$|\.onrender\.com$|^(127\.0\.0\.1|localhost)$/.test(host)) {
+    const ok = await messenger.permissions.request({ origins: [`https://${host}/*`, `http://${host}/*`] });
+    if (!ok) return say('Is domain ki permission nahi mili');
+  }
+  await messenger.storage.local.set({
+    cnApiUrl: url, cnAccessKey: document.getElementById('cnAccessKey').value.trim(),
+    cnLinkify: document.getElementById('cnLinkify').checked, cnPattern: pat
+  });
+  say('Saved. Naye khole gaye mails me CN numbers clickable honge.');
+};
+document.getElementById('cnOpen').onclick = () => messenger.tabs.create({ url: messenger.runtime.getURL('cnquery.html') });
+loadCn();

@@ -34,6 +34,20 @@
 </div>
 
 <div class="row">
+  <h1 style="font-size:18px;">CN Query</h1>
+  <p class="hint">Mail me CN / docket number (12-13 digit) clickable ho jata hai: click = chhota CN Query, usse click = poora CN Query tab. Kisi bhi selected number par right-click &rarr; "CN Query" bhi chalta hai.</p>
+  <label>CN API URL <span class="hint">({cn} ki jagah CN number lagta hai)</span></label>
+  <input id="cnApiUrl" placeholder="https://ratecorrect.netlify.app/api/cn/{cn}">
+  <label>Access key <span class="hint">(Netlify ACCESS_KEY)</span></label>
+  <input id="cnAccessKey" type="password" autocomplete="off">
+  <label>CN number pattern (regex)</label>
+  <input id="cnPattern" placeholder="\b\d{12,13}\b">
+  <div class="check"><input id="cnLinkify" type="checkbox"><span>Mail ke andar CN numbers ko clickable banao</span></div>
+  <button id="saveCn">Save CN settings</button> <button id="cnOpen">Open CN Query page</button>
+  <div id="cnStatus" class="status">Ready.</div>
+</div>
+
+<div class="row">
   <h1 style="font-size:18px;">Search Folders</h1>
   <p class="hint">Yahan se choose karein ki match dhoondte waqt kaunse folder(s) mein search ho.
      Kuch bhi select nahi karenge to default behaviour chalega — har account ka auto-detected "Sent" folder.</p>

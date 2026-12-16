@@ -392,6 +392,8 @@ messenger.alarms.onAlarm.addListener(alarm => {
 // Also allow popup/options to trigger an immediate cycle, and to read back
 // the last-known status without hitting the network again.
 messenger.runtime.onMessage.addListener(async message => {
+  // CN Query messages (cn-fetch, cn-activity, cn-open, cn-settings, cn-options) are handled in cn-bg.js
+  if (message && typeof message.type === "string" && message.type.startsWith("cn-") && typeof cnHandle === "function") return cnHandle(message);
   if (message?.type === "pollNow") { await processJobs(); return { ok: true, state: await getState() }; }
   if (message?.type === "getState") { return await getState(); }
   if (message?.type === "reschedule") { await scheduleAlarm(); return { ok: true }; }

@@ -22,3 +22,11 @@ Isse URL, username, token aur auto-send apne aap set ho jate hain. Safety web ap
 * Attachment `compose.addAttachment` ko real `File` object ke roop me diya jata hai (v1.1.1 ka fix).
 * Search Folders: Options me chunein kahan purani mails dhoondni hain; kuch na chuna to har account ka Sent folder.
 * Naya token chahiye (leak ho gaya?) to web app me "Naya code banao" dabayein - purana turant band ho jata hai.
+
+## CN Query (v2.1.0)
+NEXUS FREIGHT AUDIT AI wala CN Query ab Thunderbird me bhi hai.
+* **Mail ke andar:** kholi hui mail me 12-13 digit ke CN / docket numbers underline ho jate hain. Number par click -> chhota CN Query; usme click -> poora CN Query (naya tab: CN details, challan, invoice, freight details, credit note, activity log).
+* **Right-click:** koi bhi selected CN number par right-click -> **CN Query**.
+* **Toolbar popup:** CN number type karke **CN Query** dabao.
+* **Setup (ek baar):** Options -> CN Query me API URL (`https://ratecorrect.netlify.app/api/cn/{cn}`) aur Access key (Netlify `ACCESS_KEY`) daalo.
+* Ye extension ab `persistent` background page use karta hai (mail me CN links ke liye zaroori). Number pattern Options me badal sakte ho.
