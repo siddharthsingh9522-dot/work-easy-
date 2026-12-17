@@ -1,8 +1,22 @@
 const $ = id => document.getElementById(id);
-let cur = null, data = null;
+let cur = null, data = null, pcur = null, moreOpen = false;
 
 function say(t) { $("msg").textContent = t || ""; if (t) setTimeout(() => { if ($("msg").textContent === t) $("msg").textContent = ""; }, 2500); }
 
+function tab(name) {
+  const p = name === "party";
+  $("cnBar").style.display = p ? "none" : "";
+  $("pBar").style.display = p ? "" : "none";
+  $("out").style.display = p ? "none" : "";
+  $("pout").style.display = p ? "" : "none";
+  $("pMore").style.display = p && moreOpen ? "flex" : "none";
+  $("tabCn").classList.toggle("on", !p);
+  $("tabParty").classList.toggle("on", p);
+  document.title = p ? "Party Code" : (cur ? "CN Query – " + cur : "CN Query");
+  (p ? $("pc") : $("cn")).focus();
+}
+
+// ---------------- CN Query ----------------
 async function loadAct(cn) {
   const put = h => { if (cur === cn && $("cnAct")) $("cnAct").innerHTML = h; };
   try {
@@ -33,6 +47,46 @@ async function load(cn, force) {
   loadAct(cn);
 }
 
+// ---------------- Party Code ----------------
+function pfields() {
+  return { ccode: $("pc").value.trim(), cname: $("pname").value.trim(), mcode: $("pmcode").value.trim(),
+           custgst: $("pgst").value.trim(), lcode: $("ploc").value.trim(), blcode: $("pbl").value.trim() };
+}
+
+function prender(r, f) {
+  const E = CNQ.esc;
+  let h = '<div class="pkh" style="margin-bottom:14px;border-radius:8px">PARTY SEARCH – ' + E(f.ccode || f.cname || f.mcode || f.custgst || "") +
+    ' <span class="muted small" style="font-weight:400">(' + r.rows.length + " record)</span></div>";
+  if (!r.rows.length) return h + '<p class="muted small">Koi record nahi mila.</p>';
+  if (r.rows.length === 1) {
+    h += '<div class="pk">' + r.headers.map((k, i) => "<div><label>" + E(k) + "</label>" + (r.rows[0][i] ? E(r.rows[0][i]) : "—") + "</div>").join("") + "</div>";
+  } else {
+    h += CNQ.table(r.headers, r.rows);
+  }
+  return h;
+}
+
+function perr(r) {
+  const E = CNQ.esc;
+  return '<div class="cnb"><div style="color:#b42335;font-weight:700">Party search nahi hua (' + E(r && r.error || "unknown error") + ")</div>" +
+    '<p class="small muted">Options → Party Code me API URL check karo, aur ERP site tak internet / VPN chalu hai ya nahi dekho.</p>' +
+    '<div style="display:flex;gap:6px"><button class="btnb" data-act="pretry">Retry</button><button class="btnb" data-act="opts">Options kholo</button></div>' +
+    (r && r.raw ? '<details style="margin-top:10px"><summary class="small muted" style="cursor:pointer">Raw response</summary><pre style="white-space:pre-wrap;font-size:11px;background:#f5f7fb;padding:10px;border-radius:8px;max-height:300px;overflow:auto">' + E(r.raw) + "</pre></details>" : "") +
+    "</div>";
+}
+
+async function psearch(force) {
+  const f = pfields();
+  if (!f.ccode && !f.cname && !f.mcode && !f.custgst) { $("pout").innerHTML = '<p class="muted">Party code (ya name / master code / GST) daalo.</p>'; return; }
+  const key = JSON.stringify(f); pcur = key;
+  $("pout").innerHTML = '<div class="cnb muted small">Party search ho raha hai…</div>';
+  let r;
+  try { r = await messenger.runtime.sendMessage({ type: "party-search", f, force: !!force }); }
+  catch (e) { r = { error: String(e && e.message || e) }; }
+  if (pcur !== key) return;
+  $("pout").innerHTML = r && r.rows ? prender(r, f) : perr(r);
+}
+
 document.addEventListener("click", ev => {
   const el = ev.target.closest && ev.target.closest("[data-act]");
   if (!el) return;
@@ -42,12 +96,23 @@ document.addEventListener("click", ev => {
   else if (a === "retry") load(cur, true);
   else if (a === "opts") messenger.runtime.sendMessage({ type: "cn-options" });
   else if (a === "copy") { if (cur) navigator.clipboard.writeText(cur).then(() => say("Copied " + cur), () => say("Copy nahi hua")); }
+  else if (a === "tab:cn") tab("cn");
+  else if (a === "tab:party") tab("party");
+  else if (a === "pgo") psearch(false);
+  else if (a === "pretry") psearch(true);
+  else if (a === "pmore") { moreOpen = !moreOpen; $("pMore").style.display = moreOpen ? "flex" : "none"; }
+  else if (a === "pclear") { ["pc", "pname", "pmcode", "pgst", "ploc", "pbl"].forEach(id => { $(id).value = ""; }); pcur = null; $("pout").innerHTML = '<p class="muted">Party code daalo aur Search dabao.</p>'; $("pc").focus(); }
+  else if (a.startsWith("party:")) { ["pname", "pmcode", "pgst", "ploc", "pbl"].forEach(id => { $(id).value = ""; }); $("pc").value = a.slice(6); tab("party"); psearch(false); window.scrollTo(0, 0); }
   else if (a === "subclose") $("sub").style.display = "none";
   else if (a.startsWith("sub:") && data) { const s = CNQ.sub(a.slice(4), data, cur); $("subT").textContent = s.t; $("subB").innerHTML = s.h; $("sub").style.display = "flex"; }
 });
 $("sub").addEventListener("click", ev => { if (ev.target === $("sub")) $("sub").style.display = "none"; });
 $("cn").addEventListener("keydown", ev => { if (ev.key === "Enter") load($("cn").value, false); });
+["pc", "pname", "pmcode", "pgst", "ploc", "pbl"].forEach(id => $(id).addEventListener("keydown", ev => { if (ev.key === "Enter") psearch(false); }));
 document.addEventListener("keydown", ev => { if (ev.key === "Escape") $("sub").style.display = "none"; });
 
-const q = new URLSearchParams(location.search).get("cn");
-if (q) load(q, false); else $("cn").focus();
+const qs = new URLSearchParams(location.search);
+if (qs.get("party")) { tab("party"); $("pc").value = qs.get("party"); psearch(false); }
+else if (qs.get("tab") === "party") tab("party");
+else if (qs.get("cn")) load(qs.get("cn"), false);
+else $("cn").focus();
