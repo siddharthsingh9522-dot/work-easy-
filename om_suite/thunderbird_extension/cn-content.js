@@ -1,21 +1,34 @@
-/* OM Suite Mail Bridge - CN numbers inside a displayed mail become clickable; click = mini CN Query, click mini = full CN Query tab. */
+/* CN Query (Thunderbird) - CN numbers and Party Codes inside a displayed mail become clickable.
+   Click = mini popup; click the mini popup = full page tab. */
 (async function () {
   if (window.__cnqLoaded) return;
   window.__cnqLoaded = true;
   const api = typeof messenger !== "undefined" ? messenger : browser;
   let cfg = { linkify: true, pattern: "\\b\\d{12,13}\\b" };
+  let pcfg = { linkify: true, pattern: "" };
   try { cfg = (await api.runtime.sendMessage({ type: "cn-settings" })) || cfg; } catch (e) { /* background not ready */ }
-  if (!cfg.linkify) return;
-  let re;
-  try { re = new RegExp(cfg.pattern, "g"); } catch (e) { re = /\b\d{12,13}\b/g; }
+  try { pcfg = (await api.runtime.sendMessage({ type: "party-settings" })) || pcfg; } catch (e) { /* background not ready */ }
+  let re = null;
+  if (cfg.linkify) { try { re = new RegExp(cfg.pattern, "g"); } catch (e) { re = /\b\d{12,13}\b/g; } }
+  let pre = null;
+  if (pcfg.linkify && pcfg.pattern) { try { pre = new RegExp(pcfg.pattern, "g"); } catch (e) { pre = null; } }
+  if (!re && !pcfg.linkify) return;
 
   const SKIP = new Set(["SCRIPT", "STYLE", "A", "TEXTAREA", "INPUT", "BUTTON", "SELECT", "OPTION"]);
-  function linkify(root) {
+  const MARK = ["omcn", "omparty", "cnq-pop", "cnq-chip"];
+  function inSkip(n, root) {
+    for (let p = n.parentNode; p && p !== root; p = p.parentNode) {
+      if (SKIP.has(p.nodeName) || (p.classList && MARK.some(c => p.classList.contains(c)))) return true;
+    }
+    return false;
+  }
+  const isCn = c => /^\d{12,13}$/.test(c);
+
+  // ---------------- CN numbers ----------------
+  function linkifyCn(root) {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
       acceptNode(n) {
-        for (let p = n.parentNode; p && p !== root; p = p.parentNode) {
-          if (SKIP.has(p.nodeName) || (p.classList && (p.classList.contains("omcn") || p.classList.contains("cnq-pop")))) return NodeFilter.FILTER_REJECT;
-        }
+        if (inSkip(n, root)) return NodeFilter.FILTER_REJECT;
         re.lastIndex = 0;
         return re.test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
       }
@@ -43,7 +56,114 @@
     }
   }
 
-  let pop = null, curCn = null, curRect = null;
+  // ---------------- Party codes ----------------
+  // Detected by label ("Party Code: 1234", "Customer Code", "CCode"), by a table column headed with such a label,
+  // or by the optional custom regex from Options.
+  const LBL = "(?:(?:party|customer|cust|bill(?:ing)?\\s*party)\\s*(?:code|cd|id|no\\.?)|ccode|pcode)";
+  const TOK = "(?=[A-Za-z0-9._/\\-]*\\d)[A-Za-z0-9][A-Za-z0-9._/\\-]{1,24}";
+  const SEP = "\\s*[:=\\-\u2013]?\\s*";
+  const P_INLINE = new RegExp("\\b" + LBL + SEP + "(" + TOK + ")", "gi");
+  const P_LABEL = new RegExp("^\\s*" + LBL + SEP + "$", "i");
+  const P_NEXT = new RegExp("^\\s*(" + TOK + ")(?=\\s|$|[,;)])");
+  const P_CELL = new RegExp("^\\s*(" + TOK + ")\\s*$");
+  const trimTail = c => c.replace(/[._\/-]+$/, "");
+
+  function collectText(root) {
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode(n) { return n.nodeValue.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT; }
+    });
+    const out = [];
+    while (w.nextNode()) {
+      const n = w.currentNode, p = n.parentElement;
+      if (p && p.closest && p.closest("script,style")) continue;
+      out.push({ n, locked: inSkip(n, root) });
+    }
+    return out;
+  }
+
+  function linkifyParty(root) {
+    const items = collectText(root), plan = new Map();
+    const add = (n, s, e, code) => {
+      let a = plan.get(n); if (!a) plan.set(n, a = []);
+      if (a.some(r => s < r.e && e > r.s)) return;
+      a.push({ s, e, code });
+    };
+    const cellMap = new Map();
+    for (const it of items) {
+      const c = it.n.parentElement && it.n.parentElement.closest && it.n.parentElement.closest("td,th");
+      if (c) { if (!cellMap.has(c)) cellMap.set(c, []); cellMap.get(c).push(it); }
+    }
+    for (let i = 0; i < items.length; i++) {
+      const { n, locked } = items[i], t = n.nodeValue;
+      let m;
+      if (!locked) {
+        P_INLINE.lastIndex = 0;
+        while ((m = P_INLINE.exec(t))) {
+          const code = trimTail(m[1]);
+          if (code.length < 2 || isCn(code)) continue;
+          const s = m.index + m[0].length - m[1].length;
+          add(n, s, s + code.length, code);
+        }
+        if (pre) {
+          pre.lastIndex = 0;
+          while ((m = pre.exec(t))) {
+            if (m[0] === "") { pre.lastIndex++; continue; }
+            if (!isCn(m[0]) && t[m.index - 1] !== "+") add(n, m.index, m.index + m[0].length, m[0]);
+          }
+        }
+      }
+      // label sits alone in its own text node ("Party Code" | "12345" in the next cell)
+      if (P_LABEL.test(t) && items[i + 1] && !items[i + 1].locked) {
+        const nx = items[i + 1].n;
+        m = P_NEXT.exec(nx.nodeValue);
+        if (m) {
+          const code = trimTail(m[1]);
+          if (code.length >= 2 && !isCn(code)) { const s = m[0].length - m[1].length; add(nx, s, s + code.length, code); }
+        }
+      }
+    }
+    // table with a "Party Code" column header: every cell below holding just a code
+    for (const tb of root.querySelectorAll("table")) {
+      const rows = Array.from(tb.rows);
+      rows.forEach((row, ri) => {
+        Array.from(row.cells).forEach((cell, ci) => {
+          if (!P_LABEL.test(cell.textContent)) return;
+          for (const r2 of rows.slice(ri + 1)) {
+            const its = cellMap.get(r2.cells[ci]);
+            if (!its) continue;
+            for (const it of its) {
+              if (it.locked) continue;
+              const m = P_CELL.exec(it.n.nodeValue);
+              if (!m) continue;
+              const code = trimTail(m[1]);
+              if (code.length < 2 || isCn(code)) continue;
+              const s = it.n.nodeValue.indexOf(m[1]);
+              add(it.n, s, s + code.length, code);
+            }
+          }
+        });
+      });
+    }
+    for (const [n, ranges] of plan) {
+      if (!n.parentNode) continue;
+      ranges.sort((a, b) => a.s - b.s);
+      const t = n.nodeValue, frag = document.createDocumentFragment();
+      let last = 0;
+      for (const r of ranges) {
+        if (r.s > last) frag.appendChild(document.createTextNode(t.slice(last, r.s)));
+        const sp = document.createElement("span");
+        sp.className = "omparty"; sp.dataset.party = r.code; sp.title = "Party Code Query";
+        sp.textContent = t.slice(r.s, r.e);
+        frag.appendChild(sp);
+        last = r.e;
+      }
+      if (last < t.length) frag.appendChild(document.createTextNode(t.slice(last)));
+      n.parentNode.replaceChild(frag, n);
+    }
+  }
+
+  // ---------------- popup ----------------
+  let pop = null, curKind = null, curCode = null, curRect = null;
   function ensurePop() {
     if (pop) return pop;
     pop = document.createElement("div");
@@ -61,36 +181,79 @@
     if (top + h > window.innerHeight - 8) top = Math.max(8, curRect.top - h - 6);
     pop.style.left = left + "px"; pop.style.top = top + "px";
   }
-  async function show(cn, rect, force) {
-    ensurePop(); curCn = cn; curRect = rect || curRect;
-    pop.style.display = "block"; pop.innerHTML = CNQ.loading(cn); place();
+  async function show(kind, code, rect, force) {
+    ensurePop(); curKind = kind; curCode = code; curRect = rect || curRect;
+    pop.style.display = "block"; pop.innerHTML = kind === "cn" ? CNQ.loading(code) : CNQ.ploading(code); place();
     let r;
-    try { r = await api.runtime.sendMessage({ type: "cn-fetch", cn, force: !!force }); }
-    catch (e) { r = { error: String(e && e.message || e) }; }
-    if (curCn !== cn || pop.style.display === "none") return; // user moved on
-    pop.innerHTML = r && r.data ? CNQ.mini(cn, r.data) : CNQ.err(cn, r && r.error, r && r.code);
+    try {
+      r = kind === "cn"
+        ? await api.runtime.sendMessage({ type: "cn-fetch", cn: code, force: !!force })
+        : await api.runtime.sendMessage({ type: "party-search", f: { ccode: code }, force: !!force });
+    } catch (e) { r = { error: String(e && e.message || e) }; }
+    if (curCode !== code || curKind !== kind || pop.style.display === "none") return; // user moved on
+    if (kind === "cn") pop.innerHTML = r && r.data ? CNQ.mini(code, r.data) : CNQ.err(code, r && r.error, r && r.code);
+    else pop.innerHTML = r && r.rows ? CNQ.pmini(code, r) : CNQ.perr(code, r && r.error);
     place();
   }
-  function hide() { if (pop) pop.style.display = "none"; curCn = null; }
+  function hide() { if (pop) pop.style.display = "none"; curCode = null; curKind = null; }
+
+  // ---------------- "Party Code ▸" chip: select any code in the mail -> chip -> popup ----------------
+  const SEL_RE = /^[A-Za-z0-9][A-Za-z0-9._\/-]{2,24}$/;
+  let chip = null;
+  function hideChip() { if (chip) { chip.remove(); chip = null; } }
+  function showChip(code, rect) {
+    hideChip();
+    chip = document.createElement("div");
+    chip.className = "cnq cnq-chip"; chip.dataset.party = code; chip.title = code; chip.textContent = "Party Code ▸";
+    document.body.appendChild(chip);
+    chip.style.left = Math.max(4, Math.min(rect.left, window.innerWidth - 110)) + "px";
+    chip.style.top = (rect.bottom + 30 > window.innerHeight ? Math.max(4, rect.top - 30) : rect.bottom + 4) + "px";
+  }
+  function checkSel() {
+    try {
+      const sel = window.getSelection(), t = sel ? sel.toString().trim() : "";
+      if (!t || !SEL_RE.test(t) || !/\d/.test(t) || isCn(t) || (pop && sel.anchorNode && pop.contains(sel.anchorNode))) { hideChip(); return; }
+      const rect = sel.getRangeAt(0).getBoundingClientRect();
+      if (!rect || (!rect.width && !rect.height)) { hideChip(); return; }
+      showChip(t, rect);
+    } catch (e) { hideChip(); }
+  }
 
   document.addEventListener("click", ev => {
     const t = ev.target;
+    const ch = t.closest && t.closest(".cnq-chip");
+    if (ch) { ev.preventDefault(); ev.stopPropagation(); const code = ch.dataset.party, rect = ch.getBoundingClientRect(); hideChip(); show("party", code, rect, false); return; }
     const link = t.closest && t.closest(".omcn");
-    if (link) { ev.preventDefault(); ev.stopPropagation(); show(link.dataset.cn, link.getBoundingClientRect(), false); return; }
+    if (link) { ev.preventDefault(); ev.stopPropagation(); show("cn", link.dataset.cn, link.getBoundingClientRect(), false); return; }
+    const plink = t.closest && t.closest(".omparty");
+    if (plink) { ev.preventDefault(); ev.stopPropagation(); show("party", plink.dataset.party, plink.getBoundingClientRect(), false); return; }
     const act = t.closest && t.closest("[data-act]");
     if (act && pop && pop.contains(act)) {
       ev.preventDefault(); ev.stopPropagation();
       const a = act.dataset.act;
       if (a === "close") hide();
-      else if (a === "full") { api.runtime.sendMessage({ type: "cn-open", cn: curCn }); hide(); }
-      else if (a === "retry") show(curCn, curRect, true);
+      else if (a === "full") {
+        if (curKind === "party") api.runtime.sendMessage({ type: "party-open", code: curCode });
+        else api.runtime.sendMessage({ type: "cn-open", cn: curCode });
+        hide();
+      }
+      else if (a.startsWith("party:")) show("party", a.slice(6), curRect, false);
+      else if (a === "retry") show(curKind, curCode, curRect, true);
       else if (a === "opts") api.runtime.sendMessage({ type: "cn-options" });
       return;
     }
     if (pop && pop.style.display !== "none" && !pop.contains(t)) hide();
   }, true);
-  document.addEventListener("keydown", ev => { if (ev.key === "Escape") hide(); });
-  window.addEventListener("scroll", () => { if (pop && pop.style.display !== "none" && curCn) hide(); }, true);
+  document.addEventListener("keydown", ev => { if (ev.key === "Escape") { hide(); hideChip(); } });
+  window.addEventListener("scroll", () => { hideChip(); if (pop && pop.style.display !== "none" && curCode) hide(); }, true);
+  if (pcfg.linkify) {
+    document.addEventListener("mousedown", ev => { if (chip && !(ev.target.closest && ev.target.closest(".cnq-chip"))) hideChip(); }, true);
+    document.addEventListener("mouseup", ev => {
+      if (ev.target.closest && ev.target.closest(".cnq-chip, .cnq-pop")) return;
+      setTimeout(checkSel, 10);
+    }, true);
+  }
 
-  try { linkify(document.body); } catch (e) { console.error("CN linkify failed", e); }
+  if (re) { try { linkifyCn(document.body); } catch (e) { console.error("CN linkify failed", e); } }
+  if (pcfg.linkify) { try { linkifyParty(document.body); } catch (e) { console.error("Party linkify failed", e); } }
 })();
