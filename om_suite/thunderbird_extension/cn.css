@@ -17,3 +17,6 @@
 .cnq .notice{background:#fff8e7;border:1px solid #f3dfae;border-radius:8px;padding:12px;color:#76500a;font-size:12px;line-height:1.5}
 .cnq-pop{position:fixed;z-index:2147483000;width:350px;max-width:calc(100vw - 16px);max-height:80vh;overflow:auto;background:#fff;border:1px solid #c9d6f2;border-radius:12px;box-shadow:0 12px 34px #10204a44;font-size:12px}
 .omcn{color:#2457e6!important;text-decoration:underline dotted!important;cursor:pointer}.omcn:hover{background:#e3ebff!important}
+.omparty{color:#0b7a4b!important;text-decoration:underline dotted!important;cursor:pointer}.omparty:hover{background:#dff7eb!important}
+.cnq-chip{position:fixed;z-index:2147483001;background:#0b7a4b;color:#fff;border-radius:14px;padding:4px 11px;font:600 12px system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 14px #0004;user-select:none}
+.cnq .pcl{color:#0b7a4b;font-weight:700;text-decoration:underline dotted;cursor:pointer}.cnq .pcl:hover{background:#dff7eb}
