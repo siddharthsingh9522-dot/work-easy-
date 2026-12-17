@@ -1,32 +1,28 @@
-# OM Suite Mail Bridge (Thunderbird extension) v2.0.0
+# CN Query (Thunderbird extension) v1.2.0
 
-Ek hi extension jo pehle ke do extensions ("Auto Bill Intelligence Bridge" aur "OM Report AI Mail Bridge") ki jagah leta hai.
-Purane dono ko remove kar dein.
+Sirf CN Query + Party Code - mail bridge / send / match wala kuch nahi.
 
-## Ye kya karta hai
-1. **Send jobs:** web app (Mail Center, aage Bill Mail) jo mails queue karta hai unhe aapke Thunderbird account/identity se bhejta hai (attachment ke saath).
-2. **Match jobs:** Thunderbird ke Sent folders me purani mails dhoondh kar recipients (To/CC/BCC) ka suggestion deta hai (Bill Mail ke liye).
-3. Har user ka apna token hota hai - aapki jobs sirf aapke Thunderbird ko milti hain.
+## CN Query
+* **Mail ke andar:** 12-13 digit CN numbers underline ho jate hain. Click -> chhota CN Query, usme click -> poora CN Query tab (CN details, challan, invoice, freight, credit note, activity log).
+* **Right-click:** selected CN number par right-click -> CN Query.
+
+## Party Code
+* **Mail ke andar (v1.2):** party code (hara underline) par click -> chhota popup (name, address, locations, GST, status...), usme click -> poora Party Code tab. Ye in cases me apne aap dhoondhta hai: "Party Code: 12345" / "Customer Code" / "CCode" label ke saath, label alag cell me ho, ya table ke "Party Code" column me. Bina label ke code ho to Options -> Party Code me regex pattern daalo.
+* **Koi bhi code select karo** (double-click) -> "Party Code ▸" button aata hai, click karo -> details.
+* Toolbar icon se party code type karke **Party Code** dabao (ya Enter - 12-13 digit ho to CN, warna Party code).
+* Full page ke **Party Code** tab me CCode se search; "More filters" me name, master code, GST, booking / billing location.
+* Selected text par right-click -> **Party Code: "..."**.
+* ERP ke `customer.php` form ko POST karta hai (cname, ccode, lcode, blcode, mcode, custgst) aur result table dikhata hai.
 
 ## Install
 Thunderbird -> Add-ons and Themes -> gear -> Debug Add-ons -> Load Temporary Add-on -> `manifest.json`.
-(Temporary add-on Thunderbird restart par hat jata hai. Permanent install ke liye extension ko Mozilla/Thunderbird add-on portal par "self-distribution" ke liye sign karwana padta hai, phir signed `.xpi` install hota hai - exact steps portal ke developer docs me dekhein.)
 
-## Connect (ek baar)
-Web app -> Mail Center -> **Thunderbird setup** page se connection code copy karein -> extension Options me paste karke **Apply code & connect**.
-Isse URL, username, token aur auto-send apne aap set ho jate hain. Safety web app me hai: mails sirf tab queue hoti hain jab aap Mail Center me confirm karke Send dabate ho (Test mode default ON).
+## Setup (ek baar)
+Toolbar icon -> Settings:
+* CN: API URL (`https://ratecorrect.netlify.app/api/cn/{cn}`) aur Access key -> Save CN settings.
+* Party Code: URL pehle se bhara hai (`...customer.php?u=39942`); chaho to default blcode daalo -> Save Party settings.
 
-## Notes
-* Thunderbird 102+ chahiye. Extension har 1 minute me queue check karta hai (popup me **Sync** se turant).
-* Extension me "Allow automatic Thunderbird send" OFF kar dene par jobs fail hongi ("Auto-send disabled").
-* Attachment `compose.addAttachment` ko real `File` object ke roop me diya jata hai (v1.1.1 ka fix).
-* Search Folders: Options me chunein kahan purani mails dhoondni hain; kuch na chuna to har account ka Sent folder.
-* Naya token chahiye (leak ho gaya?) to web app me "Naya code banao" dabayein - purana turant band ho jata hai.
+Note: purana "OM Suite Mail Bridge" install hai to usme bhi CN Query chalta hai - dono chalne par CN numbers double handle honge. Ek hi rakho.
 
-## CN Query (v2.1.0)
-NEXUS FREIGHT AUDIT AI wala CN Query ab Thunderbird me bhi hai.
-* **Mail ke andar:** kholi hui mail me 12-13 digit ke CN / docket numbers underline ho jate hain. Number par click -> chhota CN Query; usme click -> poora CN Query (naya tab: CN details, challan, invoice, freight details, credit note, activity log).
-* **Right-click:** koi bhi selected CN number par right-click -> **CN Query**.
-* **Toolbar popup:** CN number type karke **CN Query** dabao.
-* **Setup (ek baar):** Options -> CN Query me API URL (`https://ratecorrect.netlify.app/api/cn/{cn}`) aur Access key (Netlify `ACCESS_KEY`) daalo.
-* Ye extension ab `persistent` background page use karta hai (mail me CN links ke liye zaroori). Number pattern Options me badal sakte ho.
+## v1.3.0
+* **CN Query ke andar Party Code:** CN details me Consignor / Consignee / Billing Party ke aage ka code (hara underline) clickable hai. Mail ke chhote CN popup me click -> party popup; poore CN Query tab me click -> Party Code tab me wahi code search ho jata hai.
