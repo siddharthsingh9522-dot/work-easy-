@@ -6,17 +6,40 @@ body{margin:0;background:#f3f6fb;font:13px system-ui,-apple-system,"Segoe UI",sa
 .bar{position:sticky;top:0;z-index:5;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:linear-gradient(120deg,#101b34,#193b76);color:#fff}
 .bar input{flex:0 0 250px;padding:8px 10px;border-radius:7px;border:0;font-size:13px}
 .bar button{padding:8px 13px;border:0;border-radius:7px;background:#4b63d9;color:#fff;font-weight:700;cursor:pointer}
+.grp{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tabs{display:flex;gap:4px;margin-right:6px}
+.bar .tabs button{background:#ffffff26}
+.bar .tabs button.on{background:#fff;color:#193b76}
+.more{display:none;flex-wrap:wrap;gap:8px;padding:10px 16px;background:#e3e9fb;border-bottom:1px solid #c9d6f2}
+.more input{flex:0 0 170px;padding:7px 9px;border:1px solid #b9c6e8;border-radius:7px;font-size:13px}
 main{max-width:1100px;margin:16px auto;padding:0 16px}
-#out{background:#fff;border-radius:14px;padding:16px;min-height:120px}
+#out,#pout{background:#fff;border-radius:14px;padding:16px;min-height:120px}
 .ov{display:none;position:fixed;inset:0;z-index:50;background:#0b153099;align-items:center;justify-content:center;padding:18px}
 .ovin{background:#fff;border-radius:12px;width:min(620px,100%);max-height:90vh;overflow:auto}
 </style></head>
 <body>
 <div class="bar"><b>CN Query</b>
-  <input id="cn" placeholder="CN / docket number" autocomplete="off">
-  <button data-act="go">Search</button><button data-act="refresh">↻ Refresh</button><button data-act="copy">Copy CN</button>
+  <span class="tabs"><button id="tabCn" class="on" data-act="tab:cn">CN</button><button id="tabParty" data-act="tab:party">Party Code</button></span>
+  <span class="grp" id="cnBar">
+    <input id="cn" placeholder="CN / docket number" autocomplete="off">
+    <button data-act="go">Search</button><button data-act="refresh">↻ Refresh</button><button data-act="copy">Copy CN</button>
+  </span>
+  <span class="grp" id="pBar" style="display:none">
+    <input id="pc" placeholder="Party code (CCode)" autocomplete="off">
+    <button data-act="pgo">Search</button><button data-act="pmore">More filters ▾</button><button data-act="pclear">Clear</button>
+  </span>
   <span id="msg" style="font-size:12px;opacity:.85"></span></div>
-<main><div id="out" class="cnq"><p class="muted">CN number daalo aur Search dabao.</p></div></main>
+<div class="more" id="pMore">
+  <input id="pname" placeholder="Customer name" autocomplete="off">
+  <input id="pmcode" placeholder="Master code" autocomplete="off">
+  <input id="pgst" placeholder="GST no." autocomplete="off">
+  <input id="ploc" placeholder="Booking location" autocomplete="off">
+  <input id="pbl" placeholder="Billing location (blcode)" autocomplete="off">
+</div>
+<main>
+  <div id="out" class="cnq"><p class="muted">CN number daalo aur Search dabao.</p></div>
+  <div id="pout" class="cnq" style="display:none"><p class="muted">Party code daalo aur Search dabao.</p></div>
+</main>
 <div class="ov cnq" id="sub"><div class="ovin"><div class="pkh" style="display:flex;justify-content:space-between"><span id="subT"></span><span class="cnx" data-act="subclose">✕</span></div><div id="subB" style="padding:14px"></div></div></div>
 <script src="cn-shared.js"></script><script src="cnquery.js"></script>
 </body></html>

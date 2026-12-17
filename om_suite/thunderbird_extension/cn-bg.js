@@ -1,4 +1,4 @@
-/* OM Suite Mail Bridge v2.1 - CN Query backend (runs inside the background page; messages are routed from background.js) */
+/* CN Query (Thunderbird) - CN backend: fetches CN data, registers mail-pane script, right-click menu. */
 const CN_DEFAULTS = {
   cnApiUrl: "https://ratecorrect.netlify.app/api/cn/{cn}",
   cnAccessKey: "",

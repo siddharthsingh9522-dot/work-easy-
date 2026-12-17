@@ -50,11 +50,15 @@ document.getElementById('poll').onclick = async () => {
 };
 document.getElementById('options').onclick = () => messenger.runtime.openOptionsPage();
 
-async function cnGo() {
-  await messenger.runtime.sendMessage({ type: 'cn-open', cn: document.getElementById('cnIn').value.trim() });
-  window.close();
-}
-document.getElementById('cnGo').onclick = cnGo;
-document.getElementById('cnIn').addEventListener('keydown', e => { if (e.key === 'Enter') cnGo(); });
+const cnVal = () => document.getElementById('cnIn').value.trim();
+async function openCn() { await messenger.runtime.sendMessage({ type: 'cn-open', cn: cnVal() }); window.close(); }
+async function openParty() { await messenger.runtime.sendMessage({ type: 'party-open', code: cnVal() }); window.close(); }
+document.getElementById('cnGo').onclick = openCn;
+document.getElementById('pGo').onclick = openParty;
+document.getElementById('cnIn').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const v = cnVal();
+  if (!v || /^\d{12,13}$/.test(v)) openCn(); else openParty();
+});
 
 render();

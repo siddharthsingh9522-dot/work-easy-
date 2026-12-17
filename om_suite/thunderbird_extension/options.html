@@ -48,6 +48,21 @@
 </div>
 
 <div class="row">
+  <h1 style="font-size:18px;">Party Code</h1>
+  <p class="hint">Party code (CCode) se ERP "Customer Detail" search. Mail me party code clickable ho jata hai. Selected text par right-click &rarr; "Party Code" bhi chalta hai.</p>
+  <label>Customer search URL <span class="hint">(u= aapka user ID hai)</span></label>
+  <input id="partyApiUrl" placeholder="https://scmomsanchar.omlogistics.co.in/oracle/query/customer.php?u=39942">
+  <label>Default Billing Location (blcode) <span class="hint">(optional - khali chhodo to koi filter nahi)</span></label>
+  <input id="partyBl" placeholder="e.g. 101">
+  <div class="check"><input id="partyLinkify" type="checkbox"><span>Mail ke andar Party Code ko clickable banao</span></div>
+  <label>Party code pattern (regex) <span class="hint">(optional)</span></label>
+  <input id="partyPattern" placeholder="e.g. \b\d{6}\b">
+  <p class="hint">"Party Code: 12345", "Customer Code", "CCode" jaise label ke saath ya us naam ke table column me code apne aap dhoondh liya jata hai. Bina label ke code ho to yahan pattern daalo. Pattern ke bina bhi: code select karo (double-click) to "Party Code &#9656;" button aata hai.</p>
+  <button id="savePt">Save Party settings</button> <button id="ptOpen">Open Party Code page</button>
+  <div id="ptStatus" class="status">Ready.</div>
+</div>
+
+<div class="row">
   <h1 style="font-size:18px;">Search Folders</h1>
   <p class="hint">Yahan se choose karein ki match dhoondte waqt kaunse folder(s) mein search ho.
      Kuch bhi select nahi karenge to default behaviour chalega — har account ka auto-detected "Sent" folder.</p>

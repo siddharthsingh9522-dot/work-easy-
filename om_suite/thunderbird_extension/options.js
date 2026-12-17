@@ -155,3 +155,30 @@ document.getElementById('saveCn').onclick = async () => {
 };
 document.getElementById('cnOpen').onclick = () => messenger.tabs.create({ url: messenger.runtime.getURL('cnquery.html') });
 loadCn();
+
+// ---- Party Code settings (v2.2) ----
+const PT_D = { partyApiUrl: 'https://scmomsanchar.omlogistics.co.in/oracle/query/customer.php?u=39942', partyBl: '', partyLinkify: true, partyPattern: '' };
+const ptEl = id => document.getElementById(id);
+async function loadPt() {
+  const s = { ...PT_D, ...await messenger.storage.local.get(PT_D) };
+  ptEl('partyApiUrl').value = s.partyApiUrl;
+  ptEl('partyBl').value = s.partyBl;
+  ptEl('partyLinkify').checked = !!s.partyLinkify;
+  ptEl('partyPattern').value = s.partyPattern;
+}
+ptEl('savePt').onclick = async () => {
+  const say = t => { ptEl('ptStatus').textContent = t; };
+  const url = ptEl('partyApiUrl').value.trim() || PT_D.partyApiUrl;
+  const pat = ptEl('partyPattern').value.trim();
+  if (pat) { try { new RegExp(pat); } catch (e) { return say('Party pattern (regex) galat hai: ' + e.message); } }
+  let host;
+  try { host = new URL(url).hostname; } catch (e) { return say('URL galat hai'); }
+  if (!/\.netlify\.app$|\.onrender\.com$|^(127\.0\.0\.1|localhost)$|^scmomsanchar\.omlogistics\.co\.in$/.test(host)) {
+    const ok = await messenger.permissions.request({ origins: [`https://${host}/*`, `http://${host}/*`] });
+    if (!ok) return say('Is domain ki permission nahi mili');
+  }
+  await messenger.storage.local.set({ partyApiUrl: url, partyBl: ptEl('partyBl').value.trim(), partyLinkify: ptEl('partyLinkify').checked, partyPattern: pat });
+  say('Saved. Naye khole gaye mails me party codes clickable honge.');
+};
+ptEl('ptOpen').onclick = () => messenger.tabs.create({ url: messenger.runtime.getURL('cnquery.html') + '?tab=party' });
+loadPt();
