@@ -6,7 +6,7 @@
 <div class="page-head"><div><h2>Directory & Master Data</h2><p>Naya directory ya branch-name file aaye to yahin update karein. Galat file hui to purani file safe rehti hai.</p></div></div>
 {% for e in m.errors %}<div class="flash error">{{ e }}</div>{% endfor %}
 <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr));margin-bottom:1.2rem">
-  {% for which, title, hint in [('directory', '1) Directory update', 'Directory (.xlsx / .xls)'), ('branch', '2) Branch name master update', 'Branch master (.xlsx / .xls)')] %}
+  {% for which, title, hint in [('directory', '1) Directory update', 'Directory (.xlsx / .xls)'), ('branch', '2) Branch name master update', 'Branch master (.xlsx / .xls)'), ('branchfind', '3) Controlling branch file (Audit Mail)', 'branch_find (BRANCH_CODE · BRANCH_NAME · CONTROLLING_BRANCH)')] %}
   <form class="card" method="post" enctype="multipart/form-data" data-busy="Check karke save ho raha hai…">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="which" value="{{ which }}">
     <h3 style="margin-bottom:.7rem">{{ title }}</h3>

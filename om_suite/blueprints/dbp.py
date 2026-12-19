@@ -262,6 +262,9 @@ def directory():
             elif which == "branch":
                 n = masters.replace_branch_master(f, f.filename)
                 flash(f"Branch master update ho gaya: {n} codes.", "ok")
+            elif which == "branchfind":
+                n = masters.replace_branch_find(f, f.filename)
+                flash(f"Controlling-branch file update ho gayi: {n} branches.", "ok")
             else:
                 abort(400)
             store().add_audit(g.user["email"], f"dbp:master:{which}", f.filename)

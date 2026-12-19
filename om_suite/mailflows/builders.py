@@ -4,7 +4,7 @@ import io
 import re
 from datetime import date
 
-from . import bill_parser, previous_mail
+from . import audit_mail, bill_parser, previous_mail
 
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 TBB_INTRO = (
@@ -164,6 +164,9 @@ def build_mail(module, code, branch, from_name=""):
                     attachment_bytes=tbb_xlsx(branch), attachment_name=name, attachment_type=XLSX)
     if module == "ftl":                         # dockets are in the mail body (no attachment), like the manual mails
         return dict(subject=ftl_subject(branch), body=ftl_text(branch, from_name), html_body=ftl_html(branch, from_name))
+    if module == "audit":                       # docket details are in the mail body (no attachment)
+        return dict(subject=audit_mail.subject(branch), body=audit_mail.text(branch, from_name),
+                    html_body=audit_mail.html(branch, from_name))
     if module == "bill":
         att = bill_parser.build_attachment_csv(branch)
         return dict(subject=bill_parser.build_subject(branch), body=bill_parser.build_email_text(branch),
@@ -185,6 +188,9 @@ def fingerprint_text(module, branch, from_name=""):
     if module == "ftl":
         # pending-bill mails are a daily reminder: a new day's upload is a fresh DRAFT, the same day's re-upload is not
         return ftl_text(branch, from_name) + "\n" + date.today().isoformat()
+    if module == "audit":
+        # like the FTL reminder: a later day's upload is a fresh DRAFT (audit queries get chased), the same day's is not
+        return audit_mail.text(branch, from_name) + "\n" + date.today().isoformat()
     if module == "bill":
         return bill_parser.build_email_text(branch)
     return branch.get("subject", "") + branch.get("body", "")

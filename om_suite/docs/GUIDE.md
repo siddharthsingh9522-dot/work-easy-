@@ -14,6 +14,7 @@
 | … Directory update | **Directory & Masters** (sirf admin) | `/dbp/directory` |
 | om-suite → TBB Party Mail | **TBB Party Mail** | `/mail/tbb/` |
 | … Bill Mail | **Bill Generated Mail** | `/mail/bill/` |
+| … Audit Mail | **Audit Mail** (freight-rate query: booking + incharge + CN_ENTER_BY; PDA → controlling branch) | `/mail/audit/` |
 | … Previous Mail | **Previous Mail & Format** | `/mail/previous/` |
 | … Branch Finder / Customer Search | **Branch Detail Finder**, **Customer Search** | `/branch/`, `/customer/` |
 | … OM Automation (CN / GST / Party / Master) | **OM Automation** | `/om/` |

@@ -58,6 +58,8 @@ MODULES = [
          desc="Branch-wise pending FTL docket mail: upload FTL report, review, select, send."),
     dict(id="bill_mail", name="Bill Generated Mail", icon="mail", group="Communication", status="live", endpoint="flows.bill_index",
          desc="Branch-wise Auto Generated Freight Bill mail."),
+    dict(id="audit_mail", name="Audit Mail", icon="mail", group="Communication", status="live", endpoint="flows.audit_index",
+         desc="Audit sheet upload karo → har branch (PDA ho to uski controlling branch) ke booking person + incharge + CN enter karne wale ko freight-rate query mail."),
     dict(id="previous_mail", name="Previous Mail & Format", icon="mail", group="Communication", status="live",
          endpoint="flows.previous_index",
          desc="Purani mail ka format + naya data sheet: har branch/group ko uska mail, recipients purani mail se."),

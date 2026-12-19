@@ -151,6 +151,13 @@ def _safe_branch_code(value):
     return str(value).strip()
 
 
+def _emp_code(row, col):
+    """Employee code of a directory row as text ('35096.0' / 35096 -> '35096'); '' when the sheet has no such column."""
+    if col is None:
+        return ''
+    return _safe_branch_code(row[col])
+
+
 # ============================================================
 # DIRECTORY HEADER DETECTION
 # ============================================================
@@ -297,6 +304,16 @@ def parse_directory(filepath, sheets=None):
             ]
         )
 
+        c_emp = _col_index(
+            header_row,
+            [
+                'EMP. CODE',
+                'EMP.CODE',
+                'EMP CODE',
+                'EMPLOYEE CODE'
+            ]
+        )
+
         if c_code is None or c_email is None:
             continue
 
@@ -355,7 +372,8 @@ def parse_directory(filepath, sheets=None):
                         'branch_name': cur_name,
                         'name': cP,
                         'designation': cD,
-                        'emails': emails
+                        'emails': emails,
+                        'emp_code': _emp_code(row, c_emp)
                     })
 
             # ------------------------------------------------
@@ -386,7 +404,8 @@ def parse_directory(filepath, sheets=None):
                             'branch_name': cur_name,
                             'name': cP,
                             'designation': cD,
-                            'emails': emails
+                            'emails': emails,
+                            'emp_code': _emp_code(row, c_emp)
                         })
 
     return dict(emp_by_branch)

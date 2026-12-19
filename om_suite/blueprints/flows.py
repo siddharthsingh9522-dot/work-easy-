@@ -12,7 +12,8 @@ from core.auth import login_required, store
 from core.modules import can_access
 from dbp import mail_sender, mailcfg
 from dbp.workspace import Workspace
-from mailflows import ai, bill_parser, builders, directories, directory_parser, emailfix, ftl_parser, previous_mail
+from mailflows import (ai, audit_parser, bill_parser, builders, controlling, directories, directory_parser, emailfix, ftl_parser,
+                       previous_mail)
 from mailflows.engine import REVIEW_OK, Flow, fingerprint
 
 bp = Blueprint("flows", __name__, url_prefix="/mail")
@@ -21,6 +22,7 @@ FLOWS = {
     "tbb": dict(label="TBB Party Mail", module_id="tbb_mail", ai_label="TBB Party GR Verification", item="GR"),
     "ftl": dict(label="FTL Pending Mail", module_id="ftl_mail", ai_label="FTL Pending Bill Mail", item="Docket"),
     "bill": dict(label="Bill Generated Mail", module_id="bill_mail", ai_label="Bill Generated Mail", item="Bill"),
+    "audit": dict(label="Audit Mail", module_id="audit_mail", ai_label="Audit Freight Rate Query Mail", item="Docket"),
     "previous": dict(label="Previous Mail & Format", module_id="previous_mail", ai_label="Previous Mail & Format", item="Row"),
 }
 EXCEL_EXT = (".xls", ".xlsx", ".xlsm")
@@ -69,7 +71,7 @@ def _save_upload(f, name):
 
 
 def _summary(slug, b):
-    if slug in ("tbb", "ftl"):
+    if slug in ("tbb", "ftl", "audit"):
         grs = b.get("grs", [])
         return len(grs), [f"{g_['cn']} · {g_['party_name']}" for g_ in grs[:3]]
     if slug == "bill":
@@ -133,11 +135,19 @@ def _index(slug):
     return flow_view(lambda s: _index_view(s))(slug)
 
 
+def _audit_signature():
+    """The signature box of the Audit Mail upload: what this user saved last time, else a plain 'Regards, <name>'."""
+    saved = (ws().blob_get("audit_signature") or {}).get("text")
+    return saved or f"Thanks & Regards\n{g.user['name']}"
+
+
 def _index_view(slug):
     flow = flow_for(slug)
     return render_template("flows/index.html", slug=slug, cfg=FLOWS[slug], has=bool(flow.branches()),
                            source=flow.source(), dir_ok=bool(directories.load()), ai_on=ai.enabled(),
-                           draft=ws().blob_get("previous_draft") if slug == "previous" else None)
+                           draft=ws().blob_get("previous_draft") if slug == "previous" else None,
+                           signature=_audit_signature() if slug == "audit" else "",
+                           ctrl_ok=bool(controlling.load_mapping()) if slug == "audit" else True)
 
 
 for _slug in FLOWS:
@@ -161,7 +171,7 @@ def preview(slug):
 @bp.route("/<slug>/upload", methods=["POST"])
 @flow_view
 def upload(slug):
-    if slug not in ("tbb", "bill", "ftl"):
+    if slug not in ("tbb", "bill", "ftl", "audit"):
         abort(404)
     f = request.files.get("report_file")
     if not f or not f.filename:
@@ -179,6 +189,19 @@ def upload(slug):
     try:
         if slug == "tbb":
             branches = directory_parser.build_branches_with_email(directory_parser.parse_report(path), directory)
+        elif slug == "audit":
+            signature = (request.form.get("signature") or "").strip()[:1500]
+            ws().blob_put("audit_signature", {"text": signature})
+            mapping = controlling.load_mapping()
+            override = request.files.get("controlling_file")
+            if override and override.filename:               # optional: a fresher branch_find file for THIS upload only
+                if not _ext_ok(override, EXCEL_EXT):
+                    raise ValueError("Controlling-branch file .xls ya .xlsx honi chahiye.")
+                mapping = controlling.parse_mapping(_save_upload(override, "audit_controlling"))
+            branches, stats = audit_parser.parse_audit_report(path, directory, mapping, controlling.pda_codes(), signature)
+            if not mapping:
+                flash("Controlling-branch (branch_find) file nahi mili - PDA mails controlling branch ko nahi jayengi. "
+                      "Admin se Directory & Masters me upload karwayein ya yahin file chunein.", "error")
         elif slug == "ftl":
             load_filter = request.form.get("load_type", "all")
             branches, stats = ftl_parser.parse_ftl_report(path, load_filter=load_filter)
@@ -195,6 +218,15 @@ def upload(slug):
         current_app.logger.exception("%s report parse failed", slug)
         flash(f"Report padhne me dikkat: {e}", "error")
         return redirect(url_for(f"flows.{slug}_index"))
+    if slug == "audit":
+        if not branches:
+            flash(f"Is sheet me koi docket nahi mila ({stats['no_branch']} row(s) bina branch code ke, {stats['blank_cn']} bina CN ke).", "error")
+            return redirect(url_for("flows.audit_index"))
+        notes = [f"{n} {what}" for n, what in ((stats["routed"], "docket(s) PDA / contact-less branch se controlling branch ko gaye"),
+                                               (stats["duplicates"], "duplicate CN hataye"),
+                                               (stats["blank_cn"], "row(s) bina CN ke ignore")) if n]
+        flash(f"{stats['kept']} docket(s) → {len(branches)} mail(s)." + (" " + " · ".join(notes) + "." if notes else ""), "ok")
+        stats = None                                          # the FTL-style summary below is not for this tool
     if not branches:
         label = ftl_parser.LOAD_LABELS.get(request.form.get("load_type", "all"), "FTL")
         extra = (f" ({stats['other_load']} row(s) {label} ki nahi thi, {stats['blank_cn']} me CN blank tha)"

@@ -12,7 +12,7 @@ Ek login, ek design (light, white-blue), mobile par installable (PWA), admin app
 | **2a** | DBP Report Builder, Validation & Audit, Month-wise Summary (ADR / NET / Full Region), AI Chatbot, Directory & Masters | **Ready** |
 | **2b** | Mail Center (branch drafts, region auto-mail, full-report mail) via Thunderbird bridge or SMTP + one merged Thunderbird extension | **Ready** |
 | **3a** | Branch Detail Finder, Customer Search, OM Automation (CN / GST captcha / Party / Master) | **Ready** |
-| **3b** | TBB Party Mail, Bill Generated Mail, Previous Mail & Format | **Ready** |
+| **3b** | TBB Party Mail, Bill Generated Mail, Audit Mail, Previous Mail & Format | **Ready** |
 | - | GR Auto Modification: alag app, sirf tile/link (apna login) | Tile ready, `GR_AUTO_URL` set karna hai |
 
 ## Local chalana

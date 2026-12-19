@@ -77,6 +77,30 @@ def replace_directory(fileobj, filename):
         os.remove(tmp)
 
 
+def replace_branch_find(fileobj, filename):
+    """The controlling-branch file of the Audit Mail (BRANCH_CODE | BRANCH_NAME | CONTROLLING_BRANCH)."""
+    from mailflows import controlling
+    ext = os.path.splitext(filename)[1].lower()
+    if ext not in (".xlsx", ".xls"):
+        raise ValueError("Controlling-branch file .xlsx ya .xls honi chahiye.")
+    d = paths.master_dir()
+    fd, tmp = tempfile.mkstemp(suffix=ext)
+    os.close(fd)
+    try:
+        fileobj.save(tmp)
+        n = len(controlling.parse_mapping(tmp))
+        if n == 0:
+            raise ValueError("Is file me koi branch code nahi mila.")
+        for old in controlling.NAMES:
+            p = os.path.join(d, old)
+            if os.path.exists(p):
+                os.remove(p)
+        shutil.copy2(tmp, os.path.join(d, "branch_find" + ext))
+        return n
+    finally:
+        os.remove(tmp)
+
+
 def replace_branch_master(fileobj, filename):
     ext = os.path.splitext(filename)[1].lower()
     if ext not in (".xlsx", ".xls"):
