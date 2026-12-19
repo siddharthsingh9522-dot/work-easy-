@@ -3,13 +3,45 @@
   const $ = id => document.getElementById(id);
   const TEXT = ["audFolder", "audGeminiKey", "audSenders", "audStaffRe", "audAlwaysCc", "audExtra", "audEmpEmail", "audBranchEmail"];
   const NUM = ["audMaxPerHour", "audExamples", "audMaxTo"], CHK = ["audEnabled", "audPdaToo", "audFallbackAll"];
-  const DEF = { audEnabled: false, audMode: "draft", audFolder: "bill audit", audGeminiKey: "", audSenders: "bill_?audit", audExamples: 3, audMaxPerHour: 20, audExtra: "", audPdaToo: false, audStaffRe: "booking", audFallbackAll: true, audMaxTo: 8, audEmpEmail: "", audBranchEmail: "", audAlwaysCc: "", audSince: 0 };
+  const DEF = { audEnabled: false, audMode: "draft", audFolder: "bill audit", audFolders: [], audGeminiKey: "", audSenders: "bill_?audit", audExamples: 3, audMaxPerHour: 20, audExtra: "", audPdaToo: false, audStaffRe: "booking", audFallbackAll: true, audMaxTo: 8, audEmpEmail: "", audBranchEmail: "", audAlwaysCc: "", audSince: 0 };
   const say = t => { $("audStatus").textContent = t; };
   const fmt = t => t ? new Date(t).toLocaleString() : "-";
   const esc = v => String(v == null ? "" : v).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
+  let folders = [], selected = new Map();
+  const info = () => {
+    const miss = [...selected.keys()].filter(k => !folders.some(f => f.key === k)).length;
+    $("audFolderInfo").textContent = selected.size ? `${selected.size} folder select hai` + (miss ? ` (${miss} ab list me nahi mil rahe)` : "") + " - turant save ho jata hai" : "Koi folder tick nahi - fallback naam wale folder use honge";
+  };
+  const persist = () => messenger.storage.local.set({ audFolders: [...selected.values()] });
+  function paintFolders() {
+    const q = ($("audFolderFilter").value || "").toLowerCase().trim(), box = $("audFolderBox"), fb = String($("audFolder").value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    box.textContent = "";
+    if (!folders.length) { box.textContent = "Folders load nahi hue - 'Folders list refresh' dabao."; info(); return; }
+    let lastAcc = null;
+    for (const f of folders) {
+      if (q && !`${f.name} ${f.path} ${f.account}`.toLowerCase().includes(q) && !selected.has(f.key)) continue;
+      if (f.account !== lastAcc) { lastAcc = f.account; const h = document.createElement("div"); h.textContent = f.account; h.style.cssText = "font-weight:700;margin:6px 0 2px;color:#2348a2"; box.appendChild(h); }
+      const row = document.createElement("label"), cb = document.createElement("input");
+      row.style.cssText = `display:block;margin:0;padding:2px 4px 2px ${8 + f.depth * 16}px;font-weight:normal;cursor:pointer`;
+      cb.type = "checkbox"; cb.checked = selected.has(f.key); cb.style.cssText = "width:auto;margin:0 6px 0 0";
+      cb.onchange = () => { if (cb.checked) selected.set(f.key, { key: f.key, name: f.name, account: f.account }); else selected.delete(f.key); info(); persist(); };
+      row.appendChild(cb); row.appendChild(document.createTextNode(f.name));
+      if (fb && f.name.toLowerCase().replace(/[^a-z0-9]/g, "") === fb && !selected.size) { const sug = document.createElement("span"); sug.textContent = "  ★ yahi chahiye?"; sug.style.cssText = "color:#b45309;font-size:12px"; row.appendChild(sug); }
+      box.appendChild(row);
+    }
+    info();
+  }
+  async function loadFolders() {
+    try { const r = await messenger.runtime.sendMessage({ type: "aud-folders" }); folders = (r && r.folders) || []; } catch (e) { folders = []; }
+    paintFolders();
+  }
+  $("audFolderFilter").addEventListener("input", paintFolders);
+  $("audFolderRefresh").onclick = loadFolders;
   async function load() {
     const s = { ...DEF, ...(await messenger.storage.local.get(DEF)) };
+    selected = new Map((s.audFolders || []).map(x => [x.key, x]));
+    loadFolders();
     for (const k of TEXT) $(k).value = s[k];
     for (const k of NUM) $(k).value = s[k];
     for (const k of CHK) $(k).checked = !!s[k];
@@ -22,6 +54,7 @@
     for (const k of NUM) o[k] = Number($(k).value) || DEF[k];
     for (const k of CHK) o[k] = $(k).checked;
     o.audMode = $("audMode").value;
+    o.audFolders = [...selected.values()];
     try { new RegExp(o.audSenders || "."); new RegExp(o.audStaffRe || "booking"); } catch (e) { return say("Regex galat hai: " + e.message); }
     o.audSince = o.audEnabled && !prev.audSince ? Date.now() : prev.audSince;   // only mails that arrive after switching on
     await messenger.storage.local.set(o);

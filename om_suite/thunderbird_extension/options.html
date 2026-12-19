@@ -68,7 +68,12 @@
   <div class="check"><input id="audEnabled" type="checkbox"><span><b>Bill Audit auto-reply ON</b> (sirf ON karne ke baad aane wali mails)</span></div>
   <label>Mode</label>
   <select id="audMode"><option value="draft">Draft - Drafts me save, bhejna aap karoge (recommended)</option><option value="review">Review window - reply ki compose window khulti hai</option><option value="auto">Auto send - seedha bhej do</option></select>
-  <label>Folder name(s) <span class="hint">(comma se alag)</span></label><input id="audFolder" placeholder="bill audit">
+  <label>Bill Audit folder <span class="hint">(apne mail ke saare folders ki list - jo chahiye wo tick karo, ek se zyada bhi chalenge)</span></label>
+  <input id="audFolderFilter" placeholder="folder dhoondo…">
+  <div id="audFolderBox" style="max-height:230px;overflow:auto;border:1px solid #cbd5e1;border-radius:8px;background:#fff;padding:6px;margin-top:6px"></div>
+  <div class="hint" id="audFolderInfo" style="margin-top:4px"></div>
+  <button id="audFolderRefresh" type="button">Folders list refresh</button>
+  <label>Fallback folder naam <span class="hint">(sirf tab use hota hai jab upar koi folder tick nahi kiya)</span></label><input id="audFolder" placeholder="bill audit">
   <label>Gemini API key <span class="hint">(aistudio.google.com/apikey - free)</span></label><input id="audGeminiKey" type="password" autocomplete="off">
   <label>Allowed senders <span class="hint">(From par regex)</span></label><input id="audSenders" placeholder="bill_?audit">
   <label>Max replies per hour</label><input id="audMaxPerHour" type="number" min="1" max="200">

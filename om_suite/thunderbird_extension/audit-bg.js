@@ -1,7 +1,7 @@
 /* Bill Audit auto-reply (background). New mail in the "bill audit" folder -> Gemini reads it -> CN Query -> recipients from the
    directory / branch finder -> Gemini writes the reply in my own Sent-mail style -> draft / review window / auto-send. */
 const AUD_DEF = {
-  audEnabled: false, audMode: "draft", audFolder: "bill audit", audGeminiKey: "", audSenders: "bill_?audit",
+  audEnabled: false, audMode: "draft", audFolder: "bill audit", audFolders: [], audGeminiKey: "", audSenders: "bill_?audit",
   audExamples: 3, audMaxPerHour: 20, audExtra: "", audPdaToo: false, audStaffRe: "booking", audFallbackAll: true,
   audMaxTo: 8, audEmpEmail: "", audBranchEmail: "", audAlwaysCc: "", audSince: 0
 };
@@ -34,11 +34,17 @@ async function audIndex() {
 async function audAllFolders() {
   const out = [], flat = f => { if (!f) return; out.push(f); for (const c of (f.subFolders || [])) flat(c); };
   for (const a of await messenger.accounts.list(true)) {
+    const before = out.length;
     if (a.rootFolder) flat(a.rootFolder); else for (const f of (a.folders || [])) flat(f);
+    for (let i = before; i < out.length; i++) if (!out[i].accountId) out[i].accountId = a.id;
   }
   return out;
 }
-const audFolderMatch = (f, names) => String(names || "").split(",").map(audNorm).filter(Boolean).includes(audNorm(f && f.name));
+// folders picked in Options (stored as accountId|path); with nothing picked the fallback folder NAME is used
+const audFolderKey = f => `${f.accountId || ""}|${f.path || f.name}`;
+const audFolderMatch = (f, s) => Array.isArray(s.audFolders) && s.audFolders.length
+  ? s.audFolders.some(x => x.key === audFolderKey(f))
+  : String(s.audFolder || "").split(",").map(audNorm).filter(Boolean).includes(audNorm(f && f.name));
 async function audSelfEmails() {
   const out = new Set();
   for (const a of await messenger.accounts.list(false)) for (const i of (a.identities || [])) if (i.email) out.add(i.email.toLowerCase());
@@ -313,7 +319,7 @@ async function audPoll() {
   const s = await audSettings();
   if (!s.audEnabled || !s.audGeminiKey) return { skipped: "disabled" };
   let n = 0;
-  for (const f of (await audAllFolders()).filter(f => audFolderMatch(f, s.audFolder))) {
+  for (const f of (await audAllFolders()).filter(f => audFolderMatch(f, s))) {
     const res = await messenger.messages.query({ folderId: f.id, fromDate: new Date(Math.max(s.audSince || 0, Date.now() - 3 * 86400e3)), messagesPerPage: 50, autoPaginationTimeout: 600 });
     const list = (res.messages || []).sort((a, b) => new Date(a.date) - new Date(b.date));
     for (const m of list) {
@@ -334,6 +340,20 @@ async function audHandle(msg) {
         return { enabled: s.audEnabled, mode: s.audMode, hasKey: !!s.audGeminiKey, models: (d.audModels || []).map(m => ({ name: m.name, blockedUntil: (d.audBlocked || {})[m.name] > Date.now() ? d.audBlocked[m.name] : 0 })), modelsAt: d.audModelsAt,
           counts: { emps: d.auditDir ? d.auditDir.emps.length : 0, pda: d.auditDir ? d.auditDir.pda.length : 0, tree: d.auditTree ? d.auditTree.rows.length : 0 }, dirUpdated: d.auditDir && d.auditDir.updated, treeUpdated: d.auditTree && d.auditTree.updated, log: (d.audLog || []).slice(0, 25) };
       }
+      case "aud-folders": {
+        const out = [], seen = new Set();
+        const walk = (f, a, depth) => {
+          if (!f) return;
+          const key = `${f.accountId || a.id}|${f.path || f.name}`;
+          if (!seen.has(key)) { seen.add(key); out.push({ key, id: f.id, name: f.name, path: f.path || "/" + f.name, type: f.type || "", account: a.name || a.id, depth }); }
+          for (const c of (f.subFolders || [])) walk(c, a, depth + 1);
+        };
+        for (const a of await messenger.accounts.list(true)) {
+          if (a.rootFolder) { for (const c of (a.rootFolder.subFolders || [])) walk(c, a, 0); }
+          else for (const f of (a.folders || [])) walk(f, a, Math.max(0, String(f.path || "").split("/").length - 2));
+        }
+        return { folders: out };
+      }
       case "aud-refresh-models": { await messenger.storage.local.set({ audBlocked: {} }); const m = await audModels(true); return { count: m.length, first: m.slice(0, 3).map(x => x.name) }; }
       case "aud-poll": return await audPoll();
       case "aud-test": {
@@ -353,7 +373,7 @@ try {
   if (messenger.messages.onNewMailReceived) {
     messenger.messages.onNewMailReceived.addListener(async (folder, list) => {
       const s = await audSettings();
-      if (!s.audEnabled || !audFolderMatch(folder, s.audFolder)) return;
+      if (!s.audEnabled || !audFolderMatch(folder, s)) return;
       audPoll();
     });
   }

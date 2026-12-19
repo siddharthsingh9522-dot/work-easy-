@@ -47,3 +47,6 @@ Popup me result na mile to "Party code me dhoondho" / "CN me dhoondho" button aa
 5. Reply aapki purani **Sent** replies ke style me (kam se kam 1 example built-in hai: A.A. Attar House wali reply).
 Mode: **Draft** (default, Drafts me save), **Review window**, ya **Auto send**. Pehle Draft me check karo.
 Setup: Options -> Bill Audit: Gemini key, folder naam, directory.xlsx + branch_find.xlsx upload, Save, ON.
+
+### v2.4.1
+Options -> Bill Audit me ab aapke saare mail accounts ke **folders ki list** aati hai (filter box ke saath). Jo folder(s) chahiye unhe tick karo - turant save ho jata hai. Koi folder tick na ho to purana fallback naam ("bill audit") use hota hai.
