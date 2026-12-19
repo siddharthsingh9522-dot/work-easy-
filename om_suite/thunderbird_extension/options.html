@@ -35,7 +35,7 @@
 
 <div class="row">
   <h1 style="font-size:18px;">CN Query</h1>
-  <p class="hint">Mail me CN / docket number (12-13 digit) clickable ho jata hai: click = chhota CN Query, usse click = poora CN Query tab. Kisi bhi selected number par right-click &rarr; "CN Query" bhi chalta hai.</p>
+  <p class="hint">Mail me CN / docket number (12-13 digit) clickable ho jata hai: click = chhota CN Query, usse click = poora CN Query tab. Kisi bhi selected number par right-click &rarr; "CN Query" bhi chalta hai. Manual CN (5+ digit) tab clickable hota hai jab mail me "CN No / Docket / Manual CN / LR No" label ke saath likha ho; bina label ke number select karo to "CN &#9656; | Party &#9656;" button aata hai.</p>
   <label>CN API URL <span class="hint">({cn} ki jagah CN number lagta hai)</span></label>
   <input id="cnApiUrl" placeholder="https://ratecorrect.netlify.app/api/cn/{cn}">
   <label>Access key <span class="hint">(Netlify ACCESS_KEY)</span></label>
@@ -63,6 +63,33 @@
 </div>
 
 <div class="row">
+  <h1 style="font-size:18px;">Bill Audit Auto Reply (Gemini)</h1>
+  <p class="hint">"bill audit" folder me mail aate hi: Gemini mail padhta hai &rarr; CN Query se freight / weight check &rarr; "Enter By" se branch + booking staff (PDA ho to controlling branch) TO me, audit team aur original sabhi CC me &rarr; aapki purani Sent replies ke style me jawab. Pehle <b>Draft</b> mode me test karo, theek lage to <b>Auto send</b> karo.</p>
+  <div class="check"><input id="audEnabled" type="checkbox"><span><b>Bill Audit auto-reply ON</b> (sirf ON karne ke baad aane wali mails)</span></div>
+  <label>Mode</label>
+  <select id="audMode"><option value="draft">Draft - Drafts me save, bhejna aap karoge (recommended)</option><option value="review">Review window - reply ki compose window khulti hai</option><option value="auto">Auto send - seedha bhej do</option></select>
+  <label>Folder name(s) <span class="hint">(comma se alag)</span></label><input id="audFolder" placeholder="bill audit">
+  <label>Gemini API key <span class="hint">(aistudio.google.com/apikey - free)</span></label><input id="audGeminiKey" type="password" autocomplete="off">
+  <label>Allowed senders <span class="hint">(From par regex)</span></label><input id="audSenders" placeholder="bill_?audit">
+  <label>Max replies per hour</label><input id="audMaxPerHour" type="number" min="1" max="200">
+  <label>Purani Sent replies se kitne examples</label><input id="audExamples" type="number" min="0" max="6">
+  <label>Booking staff ka designation <span class="hint">(regex)</span></label><input id="audStaffRe" placeholder="booking">
+  <label>Max TO addresses</label><input id="audMaxTo" type="number" min="1" max="20">
+  <div class="check"><input id="audFallbackAll" type="checkbox"><span>Booking designation na mile to branch incharge / ops wale ko lo</span></div>
+  <div class="check"><input id="audPdaToo" type="checkbox"><span>PDA branch ho to PDA ka apna email bhi TO me</span></div>
+  <label>Hamesha CC me <span class="hint">(optional, comma se)</span></label><input id="audAlwaysCc">
+  <label>Reply ke liye extra instruction <span class="hint">(optional)</span></label><textarea id="audExtra" rows="2" style="width:100%"></textarea>
+  <label>Manual: Emp code = email <span class="hint">(directory me jo log nahi hain; ek line me ek)</span></label><textarea id="audEmpEmail" rows="3" style="width:100%" placeholder="602013 = sunil.sahu@olsc.in"></textarea>
+  <label>Manual: Branch code = email(s)</label><textarea id="audBranchEmail" rows="2" style="width:100%" placeholder="850 = malda@olsc.in"></textarea>
+  <label>Network directory (directory.xlsx) <span class="hint" id="audDirInfo"></span></label><input id="audDirFile" type="file" accept=".xlsx,.xls">
+  <label>Branch finder (branch_find.xlsx) <span class="hint" id="audTreeInfo"></span></label><input id="audTreeFile" type="file" accept=".xlsx,.xls">
+  <button id="saveAud">Save Bill Audit settings</button> <button id="audModelsBtn">Refresh Gemini models</button> <button id="audTest">Test on open mail</button> <button id="audRun">Check folder now</button> <button id="audBackfill">Last 24h bhi process karo</button>
+  <div id="audStatus" class="status">Ready.</div>
+  <div id="audModelList" style="margin-top:10px"></div>
+  <div id="audLogBox" style="margin-top:10px"></div>
+</div>
+
+<div class="row">
   <h1 style="font-size:18px;">Search Folders</h1>
   <p class="hint">Yahan se choose karein ki match dhoondte waqt kaunse folder(s) mein search ho.
      Kuch bhi select nahi karenge to default behaviour chalega — har account ka auto-detected "Sent" folder.</p>
@@ -72,4 +99,5 @@
 </div>
 
 <script src="options.js"></script>
+<script src="lib/xlsx.mini.min.js"></script><script src="audit-core.js"></script><script src="audit-options.js"></script>
 </body></html>

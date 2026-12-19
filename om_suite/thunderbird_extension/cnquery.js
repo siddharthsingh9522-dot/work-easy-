@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-let cur = null, data = null, pcur = null, moreOpen = false;
+let cur = null, data = null, pcur = null, moreOpen = false, cnHit = null, pHit = null;
 
 function say(t) { $("msg").textContent = t || ""; if (t) setTimeout(() => { if ($("msg").textContent === t) $("msg").textContent = ""; }, 2500); }
 
@@ -33,14 +33,14 @@ async function loadAct(cn) {
 async function load(cn, force) {
   cn = String(cn || "").trim();
   if (!cn) return;
-  cur = cn; data = null; $("cn").value = cn; document.title = "CN Query – " + cn;
+  cur = cn; data = null; cnHit = null; $("cn").value = cn; document.title = "CN Query – " + cn;
   $("out").innerHTML = CNQ.loading(cn);
   let r;
   try { r = await messenger.runtime.sendMessage({ type: "cn-fetch", cn, force: !!force }); }
   catch (e) { r = { error: String(e && e.message || e) }; }
   if (cur !== cn) return;
-  if (!r || !r.data) { $("out").innerHTML = CNQ.err(cn, r && r.error, r && r.code); return; }
-  data = r.data;
+  if (!r || !r.data) { cnHit = false; $("out").innerHTML = CNQ.err(cn, r && r.error, r && r.code); return; }
+  data = r.data; cnHit = true;
   const ok = /deliver/i.test(data.main.currentStatus || "");
   $("out").innerHTML = '<div class="pkh" style="margin-bottom:14px;border-radius:8px;display:flex;gap:10px;align-items:center">CN QUERY – ' + CNQ.esc(cn) +
     ' <span class="pill ' + (ok ? "ok" : "warning") + '">' + CNQ.esc(data.main.currentStatus || "—") + "</span></div>" + CNQ.full(data);
@@ -78,13 +78,39 @@ function perr(r) {
 async function psearch(force) {
   const f = pfields();
   if (!f.ccode && !f.cname && !f.mcode && !f.custgst) { $("pout").innerHTML = '<p class="muted">Party code (ya name / master code / GST) daalo.</p>'; return; }
-  const key = JSON.stringify(f); pcur = key;
+  const key = JSON.stringify(f); pcur = key; pHit = null;
   $("pout").innerHTML = '<div class="cnb muted small">Party search ho raha hai…</div>';
   let r;
   try { r = await messenger.runtime.sendMessage({ type: "party-search", f, force: !!force }); }
   catch (e) { r = { error: String(e && e.message || e) }; }
   if (pcur !== key) return;
+  pHit = r && r.rows ? r.rows.length : false;
   $("pout").innerHTML = r && r.rows ? prender(r, f) : perr(r);
+}
+
+// Auto: a bare number can be a CN or a party code, so look in both and show whichever has data.
+async function autoSearch(q) {
+  q = String(q || "").trim();
+  if (!q) return;
+  $("q").value = q; say("CN aur Party dono me dhoondh raha hoon…");
+  ["pname", "pmcode", "pgst", "ploc", "pbl"].forEach(id => { $(id).value = ""; });
+  $("pc").value = q;
+  let cnReq;
+  if (/^[A-Za-z0-9_-]{3,30}$/.test(q)) cnReq = load(q, false);
+  else { cnHit = false; $("out").innerHTML = '<p class="muted">Ye number CN format me nahi hai.</p>'; cnReq = Promise.resolve(); }
+  await Promise.all([cnReq, psearch(false)]);
+  const hasCn = cnHit === true, hasP = typeof pHit === "number" && pHit > 0, E = CNQ.esc;
+  $("tabCn").textContent = "CN" + (hasCn ? " ✓" : "");
+  $("tabParty").textContent = "Party Code" + (hasP ? " ✓ (" + pHit + ")" : "");
+  const note = (id, h) => $(id).insertAdjacentHTML("afterbegin", '<div class="notice" style="margin-bottom:12px">' + h + "</div>");
+  if (hasCn && hasP) {
+    tab("cn");
+    note("out", "Is number se <b>Party code bhi mila</b> (" + pHit + ' record). <button class="btnb" data-act="tab:party">Party tab dekho</button>');
+    note("pout", 'Is number se <b>CN bhi mila</b>. <button class="btnb" data-act="tab:cn">CN tab dekho</button>');
+  } else if (hasP) tab("party");
+  else if (hasCn) tab("cn");
+  else { tab("cn"); note("out", "<b>" + E(q) + "</b> na CN me mila, na Party code me. Number check karo, ya Access key / ERP login dekho."); }
+  say("");
 }
 
 document.addEventListener("click", ev => {
@@ -96,6 +122,7 @@ document.addEventListener("click", ev => {
   else if (a === "retry") load(cur, true);
   else if (a === "opts") messenger.runtime.sendMessage({ type: "cn-options" });
   else if (a === "copy") { if (cur) navigator.clipboard.writeText(cur).then(() => say("Copied " + cur), () => say("Copy nahi hua")); }
+  else if (a === "auto") autoSearch($("q").value);
   else if (a === "tab:cn") tab("cn");
   else if (a === "tab:party") tab("party");
   else if (a === "pgo") psearch(false);
@@ -108,11 +135,13 @@ document.addEventListener("click", ev => {
 });
 $("sub").addEventListener("click", ev => { if (ev.target === $("sub")) $("sub").style.display = "none"; });
 $("cn").addEventListener("keydown", ev => { if (ev.key === "Enter") load($("cn").value, false); });
+$("q").addEventListener("keydown", ev => { if (ev.key === "Enter") autoSearch($("q").value); });
 ["pc", "pname", "pmcode", "pgst", "ploc", "pbl"].forEach(id => $(id).addEventListener("keydown", ev => { if (ev.key === "Enter") psearch(false); }));
 document.addEventListener("keydown", ev => { if (ev.key === "Escape") $("sub").style.display = "none"; });
 
 const qs = new URLSearchParams(location.search);
-if (qs.get("party")) { tab("party"); $("pc").value = qs.get("party"); psearch(false); }
+if (qs.get("q")) autoSearch(qs.get("q"));
+else if (qs.get("party")) { tab("party"); $("pc").value = qs.get("party"); psearch(false); }
 else if (qs.get("tab") === "party") tab("party");
 else if (qs.get("cn")) load(qs.get("cn"), false);
 else $("cn").focus();

@@ -30,3 +30,20 @@ Alag "CN Query" extension install ho to use remove kar do (dono chalne par CN nu
 * **Toolbar popup:** upar Mail Bridge ka status, neeche CN / Party code type karke **CN Query** ya **Party Code** (Enter: 12-13 digit = CN, baaki = Party code).
 * **Setup:** Options -> CN Query me API URL (`https://ratecorrect.netlify.app/api/cn/{cn}`) + Access key (Netlify `ACCESS_KEY`); Options -> Party Code me URL pehle se bhara hai.
 * Mail ke andar links ke liye extension ab `persistent` background page use karta hai.
+
+## v2.3.0 - CN aur Party code ko alag kaise pehchane
+Manual CN 5-13 digit ho sakti hai aur party code bhi 5-6 digit hota hai, isliye sirf digits dekhkar farq nahi hota. Ab 3 tarike hain:
+1. **Label se:** mail me `CN No / Docket / Manual CN / LR No: 12345` -> CN; `Party Code / Customer Code / CCode: 12345` -> Party. Table ke column header par bhi yahi chalta hai. 12-13 digit number pehle ki tarah apne aap CN.
+2. **Select karke:** mail me kisi bhi number ko select (double-click) karo -> `CN ▸ | Party ▸` button aata hai, jo chaho dabao.
+3. **Auto search:** toolbar popup me Enter (12-13 digit ko chhodkar), right-click -> "CN / Party (auto)", ya CN Query page ke upar "Auto" box: number CN aur Party dono me dhoondha jata hai aur jis me data mile wahi tab khulta hai (dono me mile to note aata hai).
+Popup me result na mile to "Party code me dhoondho" / "CN me dhoondho" button aata hai.
+
+## v2.4.0 - Bill Audit auto-reply (Gemini)
+"bill audit" folder me Bill Audit team ki mail aate hi:
+1. **Gemini mail padhta hai** (saare free Gemini text models; list roz auto-update hoti hai, naya model aaye to khud judta hai; ek model ki limit khatam to agle par switch).
+2. Mail me jo CN NO hai, uska **CN Query** hota hai (weight / packets / unit type / rate / freight).
+3. CN ke **Enter By** se pata chalta hai kisne CN feed kiya aur kis branch se (emp code -> directory, ya branch / PDA code). Booking wale + feed karne wala **TO** me; agar PDA / BA / BC / RP branch hai to uski **controlling branch** (branch_find.xlsx) ke booking wale TO me.
+4. Bill audit bhejne wala aur original mail ke sabhi log **CC** me.
+5. Reply aapki purani **Sent** replies ke style me (kam se kam 1 example built-in hai: A.A. Attar House wali reply).
+Mode: **Draft** (default, Drafts me save), **Review window**, ya **Auto send**. Pehle Draft me check karo.
+Setup: Options -> Bill Audit: Gemini key, folder naam, directory.xlsx + branch_find.xlsx upload, Save, ON.

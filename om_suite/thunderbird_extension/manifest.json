@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "OM Suite Mail Bridge",
-  "version": "2.2.0",
-  "description": "Sends OM Suite mail (Mail Center, Bill Mail) through your own Thunderbird account, matches historical Sent mails for recipients, and opens CN Query / Party Code from mails.",
+  "version": "2.4.0",
+  "description": "Sends OM Suite mail through your own Thunderbird account, opens CN Query / Party Code from mails, and auto-replies to Bill Audit mails with Gemini.",
   "browser_specific_settings": {
     "gecko": {
       "id": "om-suite-bridge@omlogistics.local",
@@ -23,13 +23,18 @@
     "messagesModify",
     "menus",
     "https://*.netlify.app/*",
-    "https://scmomsanchar.omlogistics.co.in/*"
+    "https://scmomsanchar.omlogistics.co.in/*",
+    "compose.save",
+    "unlimitedStorage",
+    "https://generativelanguage.googleapis.com/*"
   ],
   "background": {
     "scripts": [
       "background.js",
       "cn-bg.js",
-      "party-bg.js"
+      "party-bg.js",
+      "audit-core.js",
+      "audit-bg.js"
     ],
     "persistent": true
   },

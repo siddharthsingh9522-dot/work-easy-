@@ -50,15 +50,23 @@ document.getElementById('poll').onclick = async () => {
 };
 document.getElementById('options').onclick = () => messenger.runtime.openOptionsPage();
 
+(async () => {
+  try {
+    const st = await messenger.runtime.sendMessage({ type: 'aud-status' });
+    document.getElementById('audLine').textContent = st && !st.error ? ('Bill Audit: ' + (st.enabled ? 'ON (' + st.mode + ')' : 'OFF') + (st.hasKey ? '' : ' - Gemini key nahi') + (st.log && st.log[0] ? ' | last: ' + (st.log[0].status || '') : '')) : '';
+  } catch (e) { /* ignore */ }
+})();
+document.getElementById('audRun').onclick = async () => { const r = await messenger.runtime.sendMessage({ type: 'aud-poll' }); document.getElementById('audLine').textContent = r && r.skipped ? 'Bill Audit: ' + r.skipped : 'Bill Audit: ' + ((r && r.queued) || 0) + ' mail queue me'; };
 const cnVal = () => document.getElementById('cnIn').value.trim();
 async function openCn() { await messenger.runtime.sendMessage({ type: 'cn-open', cn: cnVal() }); window.close(); }
+async function openAuto() { await messenger.runtime.sendMessage({ type: 'cn-auto', q: cnVal() }); window.close(); }
 async function openParty() { await messenger.runtime.sendMessage({ type: 'party-open', code: cnVal() }); window.close(); }
 document.getElementById('cnGo').onclick = openCn;
 document.getElementById('pGo').onclick = openParty;
 document.getElementById('cnIn').addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
   const v = cnVal();
-  if (!v || /^\d{12,13}$/.test(v)) openCn(); else openParty();
+  if (!v || /^\d{12,13}$/.test(v)) openCn(); else openAuto();
 });
 
 render();

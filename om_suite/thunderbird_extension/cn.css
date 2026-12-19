@@ -20,3 +20,4 @@
 .omparty{color:#0b7a4b!important;text-decoration:underline dotted!important;cursor:pointer}.omparty:hover{background:#dff7eb!important}
 .cnq-chip{position:fixed;z-index:2147483001;background:#0b7a4b;color:#fff;border-radius:14px;padding:4px 11px;font:600 12px system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 14px #0004;user-select:none}
 .cnq .pcl{color:#0b7a4b;font-weight:700;text-decoration:underline dotted;cursor:pointer}.cnq .pcl:hover{background:#dff7eb}
+.cnq-chip{display:flex;padding:0;overflow:hidden;background:none}.cnq-chip span{padding:4px 10px;color:#fff;cursor:pointer}.cnq-chip span[data-k=cn]{background:#2457e6}.cnq-chip span[data-k=party]{background:#0b7a4b}.cnq-chip span:hover{filter:brightness(1.2)}

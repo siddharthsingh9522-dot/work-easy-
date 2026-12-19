@@ -65,12 +65,21 @@ async function cnOpenFull(cn) {
   return { ok: true };
 }
 
+async function cnOpenAuto(q) {
+  q = String(q || "").trim();
+  if (!q) return await cnOpenFull("");
+  if (!/^[A-Za-z0-9._\/-]{1,40}$/.test(q)) return { error: "Invalid number" };
+  await messenger.tabs.create({ url: messenger.runtime.getURL("cnquery.html") + "?q=" + encodeURIComponent(q) });
+  return { ok: true };
+}
+
 async function cnHandle(msg) {
   try {
     switch (msg.type) {
       case "cn-settings": { const s = await cnSettings(); return { linkify: !!s.cnLinkify, pattern: s.cnPattern }; }
       case "cn-options": await messenger.runtime.openOptionsPage(); return { ok: true };
       case "cn-open": return await cnOpenFull(msg.cn);
+      case "cn-auto": return await cnOpenAuto(msg.q);
       case "cn-fetch": return await cnFetch(msg.cn, !!msg.force);
       case "cn-activity": return await cnActivity(msg.cn);
     }
@@ -94,8 +103,10 @@ async function cnHandle(msg) {
 // Right-click a selected CN number anywhere -> CN Query
 try {
   if (messenger.menus) {
+    messenger.menus.create({ id: "cnq-auto-sel", title: 'CN / Party (auto): "%s"', contexts: ["selection"] });
     messenger.menus.create({ id: "cn-query-sel", title: 'CN Query: "%s"', contexts: ["selection"] });
     messenger.menus.onClicked.addListener(async info => {
+      if (info.menuItemId === "cnq-auto-sel") { const q = (info.selectionText || "").trim().split(/\s+/)[0]; if (q) cnOpenAuto(q); return; }
       if (info.menuItemId !== "cn-query-sel") return;
       const s = await cnSettings();
       let m = null;
