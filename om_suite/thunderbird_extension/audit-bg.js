@@ -222,11 +222,21 @@ function audFacts(cn, d) {
     unit_type: unit, rate_per_unit: rate, freight_amount: amt, total_freight: f.cnTotal, freight_mode: m.freightMode, remarks: m.remarks || undefined, observations: obs };
 }
 
+// CN Query has no data for a CN: build the same shape from the mail's own table row
+function audFromRow(d) {
+  const n = v => { const s = String(v || "").replace(/,/g, "").trim(); return s && isFinite(s) ? Number(s) : undefined; };
+  return {
+    main: { cnDate: d.CNDATE, source: `${d.ENTERBRANCHNO || ""} ${d.FROM || ""}`.trim(), destination: d.TO, consignor: d.CONSINOR, consignee: d.CONSIGNE, billingParty: d.PARTYNAME,
+      enterDateInfo: d.EMPCODE || "", actualWeight: n(d.ACTWT), chargedWeight: n(d.CHWT), remarks: d.CNREMARKS },
+    freight: { tpkgNo: n(d.PKG), twgt: n(d.CHWT), cnRateUint: { P: 1, K: 2, F: 3 }[String(d.T || "").toUpperCase()] || d.T, cnRatePerKg: n(d.RATE), cnRatePerKgA: n(d.FREIGHT), cnTotal: n(d.TOTAL) }
+  };
+}
+
 // ------------------------------------------------------------------ prompts
 const AUD_SYS_EXTRACT = "You read internal e-mails sent by the Bill Audit team of an Indian logistics company (OM Logistics). Answer ONLY with JSON.";
 function audExtractPrompt(h, text) {
   return `Subject: ${h.subject}\nFrom: ${h.author}\n\nMail body (tab separated table rows are flattened, so read the column headers carefully):\n${text.slice(0, 14000)}\n\n` +
-    `Return JSON: {"cn_numbers": ["every docket / CN number the audit team is asking about = the value in the 'CN NO' column, normally 13 digits; NOT bill numbers, invoice numbers, party codes, or CN numbers written inside remarks"], ` +
+    `Return JSON: {"cn_numbers": ["every docket / CN number the audit team is asking about = the value in the 'CN NO' column, 7 to 14 digits (7-digit numbers are valid); NOT bill numbers, invoice numbers, party codes, or CN numbers written inside remarks"], ` +
     `"party": "party name", "audit_request": "one short sentence: what the audit team wants the branch to do (e.g. confirm the rate / explain high weight / clarify charges)"}`;
 }
 function audComposePrompt(h, text, group, examples, s, party, req) {
@@ -277,7 +287,7 @@ async function audProcess(header, opts) {
   opts = opts || {};
   const s = await audSettings(), key = header.headerMessageId || String(header.id), notes = [];
   const d0 = await audData();
-  if (!opts.force && d0.audDone && d0.audDone[key]) return { skipped: "already processed" };
+  if (!opts.force && d0.audDone && d0.audDone[key] && d0.audDone[key].status !== "no CN") return { skipped: "already processed" };
   const selfSet = await audSelfEmails(), author = audMails(header.author)[0] || "";
   if (selfSet.has(author)) { await audSkip(header, "mail aapki apni hai (from me)"); return { skipped: "mail is from me" }; }
   if (!opts.force && s.audSenders && !audSenderOk(header.author, s.audSenders)) {
@@ -294,19 +304,31 @@ async function audProcess(header, opts) {
   let ext = null, model = "";
   try { const r = await audGenJson(AUD_SYS_EXTRACT, audExtractPrompt(header, msg.text)); ext = r.json; model = r.model; }
   catch (e) { if (e.fatal) throw e; notes.push("Gemini extract failed: " + e.message); }
-  let cns = AUDC.uniq(((ext && ext.cn_numbers) || []).map(x => String(x).replace(/\D/g, "")).filter(x => x.length >= 8 && msg.text.includes(x)));
+  // the "CN NO" column of the mail's table is the most reliable; Gemini and regex are fallbacks
+  const rows = AUDC.cnRows(msg.html);
+  let cns = rows.map(r => r.cn);
+  if (cns.length) notes.push("CN mail ki table se mila");
+  else cns = AUDC.uniq(((ext && ext.cn_numbers) || []).map(x => String(x).replace(/\D/g, "")).filter(x => x.length >= 5 && new RegExp("(?<!\\d)" + x + "(?!\\d)").test(msg.text)));
   if (!cns.length) { cns = AUDC.cnFromText(msg.text); if (cns.length) notes.push("CN regex se mila"); }
+  if (cns.length > 8) notes.push("sirf pehle 8 CN liye, baaki: " + cns.slice(8).join(", "));
   cns = cns.slice(0, 8);
-  if (!cns.length) { const out = { status: "no CN found", notes }; await audLog({ subject: header.subject, from: header.author, ...out }); if (!opts.dry) await markDone("no CN"); return out; }
+  if (!cns.length) { const out = { status: "no CN found", notes }; await audLog({ subject: header.subject, from: header.author, ...out }); if (!opts.dry) await markDone("no CN (v2)"); return out; }
   // 2) CN Query + recipients, grouped by who gets the mail
   const groups = new Map(), failed = [];
   for (const cn of cns) {
-    const r = await cnFetch(cn, false);
-    if (!r || !r.data) { failed.push(cn + ": " + ((r && r.error) || "CN query failed")); continue; }
-    const rec = AUDC.resolveRecipients(idx, r.data.main || {}, { empEmail: s.audEmpEmail, branchEmail: s.audBranchEmail, pdaToo: s.audPdaToo, staffRe: s.audStaffRe, fallbackAll: s.audFallbackAll, maxTo: s.audMaxTo });
+    let r;
+    try { r = await cnFetch(cn, false); } catch (e) { r = { error: e.message }; }
+    let data = r && r.data, fromMail = false;
+    if (!data) {
+      const row = rows.find(x => x.cn === cn), why = (r && r.error) || "CN query failed";
+      if (!row || !row.data.RATE || (r && r.code === 401)) { failed.push(cn + ": " + why); continue; }
+      data = audFromRow(row.data); fromMail = true;
+      notes.push(`CN ${cn}: CN Query fail (${why}), data mail ki table se liya`);
+    }
+    const rec = AUDC.resolveRecipients(idx, data.main || {}, { empEmail: s.audEmpEmail, branchEmail: s.audBranchEmail, pdaToo: s.audPdaToo, staffRe: s.audStaffRe, fallbackAll: s.audFallbackAll, maxTo: s.audMaxTo });
     const gk = rec.to.slice().sort().join(",") || "none:" + cn;
     if (!groups.has(gk)) groups.set(gk, { to: rec.to, facts: [], trace: [] });
-    const g = groups.get(gk); g.facts.push(audFacts(cn, r.data)); g.trace.push(`CN ${cn}: ` + rec.trace.join(" | "));
+    const g = groups.get(gk); g.facts.push(audFacts(cn, data)); if (fromMail) g.fromMail = true; g.trace.push(`CN ${cn}: ` + rec.trace.join(" | "));
   }
   if (failed.length) notes.push("CN query failed: " + failed.join("; "));
   if (!groups.size) { const out = { status: "CN query failed", notes, cns }; await audLog({ subject: header.subject, from: header.author, ...out }); return out; }
@@ -316,6 +338,7 @@ async function audProcess(header, opts) {
     const entry = { cns: g.facts.map(f => f.cn_no), to: g.to, trace: g.trace };
     if (!g.to.length) { entry.status = "no recipient found"; results.push(entry); continue; }
     let html = "", usedTemplate = false, mode = opts.mode || s.audMode;
+    if (g.fromMail && mode === "auto") mode = "draft"; // never auto-send on mail-only data
     try {
       const r = await audGenJson("You write short, polite business e-mails for an Indian logistics company, exactly in the style of the user's earlier replies. Answer ONLY with JSON.", audComposePrompt(header, msg.text, g, examples, s, ext && ext.party, ext && ext.audit_request), { temperature: 0.4 });
       html = AUDC.sanitizeHtml(String(r.json.body_html || ""), DOMParser); model = r.model;
@@ -361,7 +384,8 @@ async function audPoll() {
       // unread mails are always pending work; read mails only if they arrived after ON was switched on
       if (!(m.read === false || new Date(m.date).getTime() >= (s.audSince || 0))) { st.readOld++; continue; }
       const d = await audData();
-      if ((d.audDone || {})[m.headerMessageId || String(m.id)]) { st.done++; continue; }
+      const prev = (d.audDone || {})[m.headerMessageId || String(m.id)];
+      if (prev && prev.status !== "no CN") { st.done++; continue; }
       if (audInflight.has(m.id)) continue;
       audInflight.add(m.id); st.queued++;
       audEnqueue(async () => { try { await audProcess(m); } catch (e) { await audLog({ subject: m.subject, from: m.author, status: "error: " + e.message }); if (typeof notify === "function") notify("Bill Audit error", e.message.slice(0, 180)); } finally { audInflight.delete(m.id); } });

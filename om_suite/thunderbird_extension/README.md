@@ -60,3 +60,7 @@ Options -> Bill Audit me ab aapke saare mail accounts ke **folders ki list** aat
 
 ### v2.4.3 (bug fix)
 * "Incorrect argument types for messages.getFull" fix (purane Thunderbird versions).
+
+### v2.4.4
+* CN ab mail ki table ke "CN NO" column se padha jata hai (7 digit CN bhi). CN Query me data na mile to mail ki row se draft banti hai.
+* Pehle "no CN" hui mails ek baar dobara try hoti hain.

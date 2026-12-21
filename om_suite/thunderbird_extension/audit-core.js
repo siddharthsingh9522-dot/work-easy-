@@ -143,12 +143,40 @@ var AUDC = (function () {
     const x = String(h || "").replace(/<blockquote[\s\S]*?<\/blockquote>/gi, "").replace(/<div class="moz-cite-prefix"[\s\S]*?<\/div>/gi, "").replace(/<div class="moz-signature"[\s\S]*?<\/div>/gi, "").replace(/<pre class="moz-signature"[\s\S]*?<\/pre>/gi, "");
     return htmlToText(x).replace(/[ \t]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   }
-  // CN column of the audit table: "<CN NO> <CN DATE dd/mm/yyyy> <PART-LOAD|FULL-LOAD>"
+  // CN numbers by table column: find the "CN NO" header, then read that column in every row below it (any length 5-15)
+  const CN_HEAD = /^(CN|CNOTE|DOCKET|GR|LR|CONSIGNMENT)(NO|NUM|NUMBER)$|^CN$/;
+  const headKey = s => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const cellText = h => htmlToText(h.replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n))).replace(/\s+/g, " ").trim();
+  function cnRows(html) {
+    const out = [], seen = new Set();
+    for (const table of String(html || "").split(/<\/table\s*>/i)) {
+      let head = null, col = -1;
+      for (const tr of table.split(/<tr\b/i).slice(1)) {
+        const cells = [];
+        for (const seg of tr.split(/<\/tr\s*>/i)[0].split(/<t[dh]\b/i).slice(1)) {
+          const gt = seg.indexOf(">"), span = Number((/colspan\s*=\s*["']?(\d+)/i.exec(seg.slice(0, gt)) || [])[1]) || 1;
+          cells.push(cellText(seg.slice(gt + 1).split(/<\/t[dh]\s*>/i)[0]));
+          for (let i = 1; i < span; i++) cells.push("");
+        }
+        const keys = cells.map(headKey), i = keys.findIndex(k => CN_HEAD.test(k));
+        if (i >= 0) { head = keys; col = i; continue; }
+        if (!head) continue;
+        const cn = (cells[col] || "").replace(/\s/g, "");
+        if (!/^\d{5,15}$/.test(cn) || seen.has(cn)) continue;
+        seen.add(cn);
+        const data = {};
+        head.forEach((k, n) => { if (k) data[k] = cells[n] || ""; });
+        out.push({ cn, data });
+      }
+    }
+    return out;
+  }
+  // plain-text fallback: "<CN NO> <CN DATE> <PART-LOAD|FULL-LOAD>" or "CN No: <number>"
   function cnFromText(t) {
     const out = [], s = String(t || "");
-    let m, re = /(?:^|[^\d])(\d{8,14})\s+\d{1,2}\/\d{1,2}\/\d{4}\s+(?:[A-Za-z]+[ -]?)?LOAD/gi;
+    let m, re = /(?:^|[^\d])(\d{5,15})[\s*]+\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}[\s*]+(?:[A-Za-z]+[ -]?)?LOAD/gi;
     while ((m = re.exec(s))) out.push(m[1]);
-    re = /\bCN\s*(?:NO\.?|NUMBER)?\s*[:\-]?\s*(\d{8,14})\b/gi;
+    re = /\bCN\s*(?:NO\.?|NUMBER)?\s*[:\-]?\s*(\d{5,15})\b/gi;
     while ((m = re.exec(s))) out.push(m[1]);
     return uniq(out);
   }
@@ -209,5 +237,5 @@ var AUDC = (function () {
     return null;
   }
 
-  return { clean, mailsOf, codeStr, uniq, parseDirectory, parseTree, buildIndex, resolveRecipients, leadCode, htmlToText, replyTextFromHtml, stripQuote, cnFromText, modelRank, rankModels, classifyError, sanitizeHtml, parseJson };
+  return { clean, mailsOf, codeStr, uniq, parseDirectory, parseTree, buildIndex, resolveRecipients, leadCode, htmlToText, replyTextFromHtml, stripQuote, cnRows, cnFromText, modelRank, rankModels, classifyError, sanitizeHtml, parseJson };
 })();
