@@ -319,26 +319,36 @@ async function audProcess(header, opts) {
     let r;
     try { r = await cnFetch(cn, false); } catch (e) { r = { error: e.message }; }
     let data = r && r.data, fromMail = false;
+    const row = rows.find(x => x.cn === cn);
     if (!data) {
-      const row = rows.find(x => x.cn === cn), why = (r && r.error) || "CN query failed";
+      const why = (r && r.error) || "CN query failed";
       if (!row || !row.data.RATE || (r && r.code === 401)) { failed.push(cn + ": " + why); continue; }
       data = audFromRow(row.data); fromMail = true;
       notes.push(`CN ${cn}: CN Query fail (${why}), data mail ki table se liya`);
     }
-    const rec = AUDC.resolveRecipients(idx, data.main || {}, { empEmail: s.audEmpEmail, branchEmail: s.audBranchEmail, pdaToo: s.audPdaToo, staffRe: s.audStaffRe, fallbackAll: s.audFallbackAll, maxTo: s.audMaxTo });
+    const ro = { empEmail: s.audEmpEmail, branchEmail: s.audBranchEmail, pdaToo: s.audPdaToo, staffRe: s.audStaffRe, fallbackAll: s.audFallbackAll, maxTo: s.audMaxTo };
+    let rec = AUDC.resolveRecipients(idx, data.main || {}, ro);
+    if (!rec.to.length && row) { // CN Query gave no e-mail: try the EMP_CODE / branch written in the mail's table
+      const emp = row.data.EMPCODE || "", br = row.data.ENTERBRANCHNO || "";
+      const alt = AUDC.resolveRecipients(idx, { enterDateInfo: emp, source: br }, ro);
+      alt.trace = [...rec.trace, `Mail ki table se EMP ${emp || "-"}, branch ${br || "-"}`, ...alt.trace];
+      rec = alt;
+      if (rec.to.length) fromMail = true;
+    }
     const gk = rec.to.slice().sort().join(",") || "none:" + cn;
     if (!groups.has(gk)) groups.set(gk, { to: rec.to, facts: [], trace: [] });
     const g = groups.get(gk); g.facts.push(audFacts(cn, data)); if (fromMail) g.fromMail = true; g.trace.push(`CN ${cn}: ` + rec.trace.join(" | "));
   }
   if (failed.length) notes.push("CN query failed: " + failed.join("; "));
   if (!groups.size) { const out = { status: "CN query failed", notes, cns }; await audLog({ subject: header.subject, from: header.author, ...out }); return out; }
+  if (!idx.byEmp.size && !idx.byBranch.size) notes.push("Network directory upload nahi hai (Options me directory.xlsx daalo)");
   const examples = await audExamples(header, s);
   const results = [];
   for (const g of groups.values()) {
     const entry = { cns: g.facts.map(f => f.cn_no), to: g.to, trace: g.trace };
-    if (!g.to.length) { entry.status = "no recipient found"; results.push(entry); continue; }
     let html = "", usedTemplate = false, mode = opts.mode || s.audMode;
     if (g.fromMail && mode === "auto") mode = "draft"; // never auto-send on mail-only data
+    if (!g.to.length && mode === "auto") mode = "draft"; // no address: keep the reply as a draft
     try {
       const r = await audGenJson("You write short, polite business e-mails for an Indian logistics company, exactly in the style of the user's earlier replies. Answer ONLY with JSON.", audComposePrompt(header, msg.text, g, examples, s, ext && ext.party, ext && ext.audit_request), { temperature: 0.4 });
       html = AUDC.sanitizeHtml(String(r.json.body_html || ""), DOMParser); model = r.model;
@@ -346,7 +356,7 @@ async function audProcess(header, opts) {
     if (!html || html.length < 40) { html = audTemplate(g.facts, ext && ext.audit_request); usedTemplate = true; if (mode === "auto") mode = "draft"; }
     try {
       const sent = await audSendReply(header, g, html, mode, selfSet, s);
-      Object.assign(entry, sent, { status: sent.sent ? "sent" : sent.drafted ? "draft saved" : "review window opened", model, usedTemplate });
+      Object.assign(entry, sent, { status: sent.sent ? "sent" : (sent.drafted ? "draft saved" : "review window opened") + (g.to.length ? "" : " (TO khali - email nahi mili)"), model, usedTemplate });
     } catch (e) { entry.status = "reply failed: " + e.message; }
     results.push(entry);
   }
