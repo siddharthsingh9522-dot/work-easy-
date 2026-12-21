@@ -2,7 +2,8 @@
    Used by the background page (audit-bg.js), the options page and the tests. */
 var AUDC = (function () {
   const clean = v => v == null ? "" : String(v).replace(/\u00a0/g, " ").trim();
-  const mailsOf = v => (clean(v).match(/[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || []).map(x => x.toLowerCase());
+  // "shubham. kumbhar@x" (stray space after a dot) must not turn into "kumbhar@x"
+  const mailsOf = v => (clean(v).replace(/(^|[\s\/,;&])([A-Za-z0-9_-]+)\.\s+(?=[A-Za-z0-9._-]+@)/g, "$1$2.").match(/[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || []).map(x => x.toLowerCase());
   const codeStr = v => { const s = clean(v); return /^\d+(\.0+)?$/.test(s) ? s.replace(/\.0+$/, "") : s; };
   const uniq = a => [...new Set(a)];
 
@@ -32,10 +33,10 @@ var AUDC = (function () {
         }
         continue;
       }
-      h = rows.slice(0, 8).findIndex(r => r.some(c => /E-?\s*MAIL/i.test(clean(c))));
+      h = rows.slice(0, 8).findIndex(r => r.some(c => /E[\s\-\u2013]*MAIL/i.test(clean(c))));
       if (h < 0) continue;
       const hdr = rows[h].map(clean), col = re => hdr.findIndex(c => re.test(c));
-      const cMail = col(/E-?\s*MAIL/i), cEmp = col(/EMP/i), cCode = col(/BRANCH\s*CODE/i);
+      const cMail = col(/E[\s\-\u2013]*MAIL/i), cEmp = col(/EMP/i), cCode = col(/BRANCH\s*CODE/i);
       let cName = col(/^(OFFICIAL|EMPLOYEES?\s*NAME|NAME)$/i);
       if (cName < 0) cName = hdr.findIndex(c => /OFFICIAL|NAME/i.test(c) && !/BRANCH|STATE/i.test(c));
       let cDes = col(/DESIGNATION/i); if (cDes < 0) cDes = col(/DEPT|DEPARTMENT/i);
@@ -69,12 +70,15 @@ var AUDC = (function () {
   function buildIndex(emps, pda, tree) {
     const I = { byEmp: new Map(), byBranch: new Map(), pda: new Map(), parent: new Map(), bname: new Map(), byEmail: new Map() };
     for (const [emp, name, desig, mail, branch, bname] of (emps || [])) {
-      const rec = { emp, name, desig, emails: mail ? mail.split(",") : [], branch, bname };
+      const codes = String(branch || "").split(/\s*[\/&,]\s*/).filter(Boolean); // "3407/3406", "511&504"
+      const rec = { emp, name, desig, emails: mail ? mail.split(",") : [], branch: codes[0] || "", bname };
       if (emp) { const k = emp.toUpperCase(), cur = I.byEmp.get(k); if (!cur || (!cur.emails.length && rec.emails.length)) I.byEmp.set(k, rec); }
-      if (branch) { if (!I.byBranch.has(branch)) I.byBranch.set(branch, []); I.byBranch.get(branch).push(rec); }
+      for (const b of codes) { if (!I.byBranch.has(b)) I.byBranch.set(b, []); I.byBranch.get(b).push(rec); }
       for (const e of rec.emails) if (!I.byEmail.has(e)) I.byEmail.set(e, rec);
     }
     for (const p of (pda || [])) I.pda.set(p[0], { code: p[0], name: p[1], emails: p[2] ? p[2].split(",") : [], phone: p[3], loc: p[4], ctrlName: p[5], state: p[6], zone: p[7], status: p[8], cat: p[9] });
+    // controlling branch from the PDA sheet itself; branch_find.xlsx (below) overrides it
+    for (const p of (pda || [])) { const c = leadCode(p[5]); if (c) I.parent.set(p[0], c); }
     for (const [c, n, ctrl] of (tree || [])) { if (ctrl) I.parent.set(c, ctrl); if (n) I.bname.set(c, n); }
     return I;
   }
