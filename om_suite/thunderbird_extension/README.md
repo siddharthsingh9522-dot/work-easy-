@@ -57,3 +57,6 @@ Options -> Bill Audit me ab aapke saare mail accounts ke **folders ki list** aat
 * "Allowed senders" ab `bill.audit`, `bill_audit`, `billaudit` sab pakadta hai (default: `audit`).
 * "Check folder now" ab batata hai: kaun sa folder, kitni mails mili, kitni queue me gayi, kitni pehle se done / purani read.
 * Purane Thunderbird (folderId support nahi) ke liye folder-object fallback; model list me `*-pro-latest` ab flash models ke baad aata hai.
+
+### v2.4.3 (bug fix)
+* "Incorrect argument types for messages.getFull" fix (purane Thunderbird versions).

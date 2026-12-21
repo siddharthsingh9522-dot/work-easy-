@@ -153,7 +153,7 @@ function audBody(full) {
   return { plain: plain.trim(), html: html.trim() };
 }
 async function audRead(id) {
-  const full = await messenger.messages.getFull(id, { decodeContent: true, decodeHeaders: true });
+  const full = await messenger.messages.getFull(id); // no options: Thunderbird < 133 rejects them, and both default to true
   const b = audBody(full);
   return { text: b.plain || AUDC.htmlToText(b.html), html: b.html, headers: full.headers || {} };
 }
@@ -170,7 +170,10 @@ async function audExamples(header, s) {
     for (const f of folders) {
       for (const q of [{ subject: keyWords }, { subject: "Re:" }].filter(x => x.subject)) {
         try {
-          const res = await messenger.messages.query({ folderId: f.id, fromMe: true, fromDate: new Date(Date.now() - 365 * 86400e3), messagesPerPage: 60, autoPaginationTimeout: 600, ...q });
+          const base = { fromMe: true, fromDate: new Date(Date.now() - 365 * 86400e3), ...q };
+          let res;
+          try { res = await messenger.messages.query(audQuery(f, { ...base, messagesPerPage: 60, autoPaginationTimeout: 600 })); }
+          catch (e) { res = await messenger.messages.query({ folder: f, ...base }); } // older Thunderbird
           for (const m of (res.messages || [])) if (!seen.has(m.id)) seen.set(m.id, m);
         } catch (e) { console.warn("example query failed", e); }
       }

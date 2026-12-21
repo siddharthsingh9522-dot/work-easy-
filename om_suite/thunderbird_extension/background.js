@@ -149,7 +149,7 @@ async function queryCandidates(folderId, job) {
 
 async function messageBody(messageId) {
   try {
-    const full = await messenger.messages.getFull(messageId, { decodeContent: true, decodeHeaders: true });
+    const full = await messenger.messages.getFull(messageId); // no options: Thunderbird < 133 rejects them, and both default to true
     const parts = [];
     function walk(p) {
       if (!p) return;
@@ -189,7 +189,10 @@ function scoreMessage(message, body, job) {
 
 async function getHeaderEmails(messageId, name) {
   try {
-    const h = await messenger.messages.getHeaders(messageId, { decodeHeaders: true });
+    // getHeaders only exists in new Thunderbird versions; older ones read the headers from getFull
+    const h = messenger.messages.getHeaders
+      ? await messenger.messages.getHeaders(messageId)
+      : (await messenger.messages.getFull(messageId)).headers;
     const values = h?.[name] || h?.[name.toLowerCase()] || [];
     return emails(values);
   } catch (_) { return []; }
