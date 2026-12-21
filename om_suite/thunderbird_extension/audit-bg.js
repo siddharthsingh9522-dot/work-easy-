@@ -1,11 +1,11 @@
 /* Bill Audit auto-reply (background). New mail in the "bill audit" folder -> Gemini reads it -> CN Query -> recipients from the
    directory / branch finder -> Gemini writes the reply in my own Sent-mail style -> draft / review window / auto-send. */
 const AUD_DEF = {
-  audEnabled: false, audMode: "draft", audFolder: "bill audit", audFolders: [], audGeminiKey: "", audSenders: "bill_?audit",
+  audEnabled: false, audMode: "draft", audFolder: "bill audit", audFolders: [], audGeminiKey: "", audSenders: "audit",
   audExamples: 3, audMaxPerHour: 20, audExtra: "", audPdaToo: false, audStaffRe: "booking", audFallbackAll: true,
   audMaxTo: 8, audEmpEmail: "", audBranchEmail: "", audAlwaysCc: "", audSince: 0
 };
-const AUD_DATA = { auditDir: null, auditTree: null, audModels: [], audModelsAt: 0, audBlocked: {}, audDone: {}, audLog: [], audSent: [] };
+const AUD_DATA = { audSeen: {}, audLastPoll: null, auditDir: null, auditTree: null, audModels: [], audModelsAt: 0, audBlocked: {}, audDone: {}, audLog: [], audSent: [] };
 const AUD_GEM = "https://generativelanguage.googleapis.com/v1beta";
 const AUD_FALLBACK_MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"].map(name => ({ name }));
 // my own reply, used as an example until enough replies are found in the Sent folder
@@ -15,7 +15,11 @@ const AUD_BUILTIN_EXAMPLE = {
   body: "Dear Sir,\n\nAs per the Audit Team's observation, the below-mentioned docket has been booked with a Rate Per Unit of ₹15.00 per Packet.\n\nDocket Details:\n- CN No.: 2501261084889\n- Total Weight: 300 KG\n- Total Packages: 9\n- Unit Type: Packet\n- Rate Per Unit: ₹15.00\n- Freight Amount: ₹135.00\n\nKindly check and confirm whether the freight rate of ₹15.00 per Packet has been applied correctly as per the applicable Rate Card.\n\nIf the applied rate is correct, please confirm the same. If it is incorrect, kindly advise the correct applicable rate as per the Rate Card so that the necessary correction can be made.\n\nYour confirmation is required to resolve the Audit Team's query."
 };
 
-async function audSettings() { return { ...AUD_DEF, ...(await messenger.storage.local.get(AUD_DEF)) }; }
+async function audSettings() {
+  const s = { ...AUD_DEF, ...(await messenger.storage.local.get(AUD_DEF)) };
+  if (s.audSenders === "bill_?audit") s.audSenders = "audit";   // the old default was too narrow ("bill.audit", "audit.team" ...)
+  return s;
+}
 async function audData() { return { ...AUD_DATA, ...(await messenger.storage.local.get(AUD_DATA)) }; }
 const audNorm = v => String(v || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const audMails = v => AUDC.mailsOf(v);
@@ -52,6 +56,16 @@ async function audSelfEmails() {
 }
 
 // ------------------------------------------------------------------ log
+const audSenderOk = (author, rx) => { const re = new RegExp(rx, "i"); return re.test(author || "") || re.test(String(author || "").replace(/[\s._-]+/g, "")); };
+// a skipped mail is logged ONCE per reason so the Options page always shows why nothing happened
+async function audSkip(header, reason) {
+  const d = await audData(), k = (header.headerMessageId || header.id) + "|" + reason.slice(0, 40), seen = { ...(d.audSeen || {}) };
+  if (seen[k]) return;
+  seen[k] = Date.now();
+  for (const x of Object.keys(seen)) if (seen[x] < Date.now() - 7 * 86400e3) delete seen[x];
+  await messenger.storage.local.set({ audSeen: seen });
+  await audLog({ subject: header.subject, from: header.author, status: "skipped: " + reason });
+}
 async function audLog(entry) {
   const d = await audData(), log = [{ t: Date.now(), ...entry }, ...(d.audLog || [])].slice(0, 100);
   await messenger.storage.local.set({ audLog: log });
@@ -262,10 +276,13 @@ async function audProcess(header, opts) {
   const d0 = await audData();
   if (!opts.force && d0.audDone && d0.audDone[key]) return { skipped: "already processed" };
   const selfSet = await audSelfEmails(), author = audMails(header.author)[0] || "";
-  if (selfSet.has(author)) return { skipped: "mail is from me" };
-  if (!new RegExp(s.audSenders || ".", "i").test(header.author || "")) { return { skipped: "sender does not match the allowed Bill Audit senders" }; }
+  if (selfSet.has(author)) { await audSkip(header, "mail aapki apni hai (from me)"); return { skipped: "mail is from me" }; }
+  if (!opts.force && s.audSenders && !audSenderOk(header.author, s.audSenders)) {
+    await audSkip(header, `sender "${header.author}" Allowed senders (${s.audSenders}) se match nahi hua - Options me Allowed senders badlo ya khali chhodo`);
+    return { skipped: "sender does not match the allowed Bill Audit senders" };
+  }
   const hourAgo = Date.now() - 3600e3, sentLog = (d0.audSent || []).filter(t => t > hourAgo);
-  if (!opts.force && sentLog.length >= Number(s.audMaxPerHour || 20)) return { skipped: "hourly limit reached - will retry later", retry: true };
+  if (!opts.force && sentLog.length >= Number(s.audMaxPerHour || 20)) { await audSkip(header, "hourly limit poori (" + sentLog.length + ") - agle ghante process hogi"); return { skipped: "hourly limit reached - will retry later", retry: true }; }
   const markDone = async status => { const d = await audData(), done = { ...(d.audDone || {}) }; done[key] = { t: Date.now(), status }; const cut = Date.now() - 30 * 86400e3; for (const k of Object.keys(done)) if (done[k].t < cut) delete done[k]; await messenger.storage.local.set({ audDone: done, audSent: [...sentLog, Date.now()] }); };
 
   const msg = await audRead(header.id);
@@ -315,21 +332,39 @@ async function audProcess(header, opts) {
   return out;
 }
 
+// folderId needs Thunderbird 121+; older versions take the folder object
+const audQuery = (f, extra) => (f.id ? { folderId: f.id, ...extra } : { folder: f, ...extra });
 async function audPoll() {
-  const s = await audSettings();
-  if (!s.audEnabled || !s.audGeminiKey) return { skipped: "disabled" };
-  let n = 0;
-  for (const f of (await audAllFolders()).filter(f => audFolderMatch(f, s))) {
-    const res = await messenger.messages.query({ folderId: f.id, fromDate: new Date(Math.max(s.audSince || 0, Date.now() - 3 * 86400e3)), messagesPerPage: 50, autoPaginationTimeout: 600 });
+  const s = await audSettings(), st = { t: Date.now(), folders: [], found: 0, queued: 0, readOld: 0, done: 0 };
+  const finish = async (extra) => {
+    Object.assign(st, extra || {});
+    st.summary = st.note || `folder: ${st.folders.join(", ") || "-"} | mails (7 din): ${st.found} | queue me: ${st.queued} | pehle se done: ${st.done} | purani read mails (ON se pehle): ${st.readOld}`;
+    await messenger.storage.local.set({ audLastPoll: st });
+    return st;
+  };
+  if (!s.audEnabled) return finish({ skipped: "disabled", note: "Bill Audit auto-reply OFF hai (Options me ON karo)" });
+  if (!s.audGeminiKey) return finish({ skipped: "no key", note: "Gemini API key nahi daali" });
+  const folders = (await audAllFolders()).filter(f => audFolderMatch(f, s));
+  st.folders = folders.map(f => f.name);
+  if (!folders.length) return finish({ note: "Select kiya hua folder mila hi nahi - Options me folder dobara tick karo (Folders list refresh)" });
+  const since = Date.now() - 7 * 86400e3;
+  for (const f of folders) {
+    let res;
+    try { res = await messenger.messages.query(audQuery(f, { fromDate: new Date(since), messagesPerPage: 100, autoPaginationTimeout: 800 })); }
+    catch (e) { try { res = await messenger.messages.query({ folder: f, fromDate: new Date(since) }); } catch (e2) { await audLog({ status: "error: folder " + f.name + " ki mails nahi padh paya: " + e2.message }); continue; } }
     const list = (res.messages || []).sort((a, b) => new Date(a.date) - new Date(b.date));
+    st.found += list.length;
     for (const m of list) {
+      // unread mails are always pending work; read mails only if they arrived after ON was switched on
+      if (!(m.read === false || new Date(m.date).getTime() >= (s.audSince || 0))) { st.readOld++; continue; }
+      const d = await audData();
+      if ((d.audDone || {})[m.headerMessageId || String(m.id)]) { st.done++; continue; }
       if (audInflight.has(m.id)) continue;
-      const d = await audData(); if ((d.audDone || {})[m.headerMessageId || String(m.id)]) continue;
-      audInflight.add(m.id); n++;
+      audInflight.add(m.id); st.queued++;
       audEnqueue(async () => { try { await audProcess(m); } catch (e) { await audLog({ subject: m.subject, from: m.author, status: "error: " + e.message }); if (typeof notify === "function") notify("Bill Audit error", e.message.slice(0, 180)); } finally { audInflight.delete(m.id); } });
     }
   }
-  return { queued: n };
+  return finish();
 }
 
 async function audHandle(msg) {
@@ -338,7 +373,7 @@ async function audHandle(msg) {
       case "aud-status": {
         const s = await audSettings(), d = await audData();
         return { enabled: s.audEnabled, mode: s.audMode, hasKey: !!s.audGeminiKey, models: (d.audModels || []).map(m => ({ name: m.name, blockedUntil: (d.audBlocked || {})[m.name] > Date.now() ? d.audBlocked[m.name] : 0 })), modelsAt: d.audModelsAt,
-          counts: { emps: d.auditDir ? d.auditDir.emps.length : 0, pda: d.auditDir ? d.auditDir.pda.length : 0, tree: d.auditTree ? d.auditTree.rows.length : 0 }, dirUpdated: d.auditDir && d.auditDir.updated, treeUpdated: d.auditTree && d.auditTree.updated, log: (d.audLog || []).slice(0, 25) };
+          counts: { emps: d.auditDir ? d.auditDir.emps.length : 0, pda: d.auditDir ? d.auditDir.pda.length : 0, tree: d.auditTree ? d.auditTree.rows.length : 0 }, dirUpdated: d.auditDir && d.auditDir.updated, treeUpdated: d.auditTree && d.auditTree.updated, log: (d.audLog || []).slice(0, 25), lastPoll: d.audLastPoll };
       }
       case "aud-folders": {
         const out = [], seen = new Set();

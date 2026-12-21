@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id);
   const TEXT = ["audFolder", "audGeminiKey", "audSenders", "audStaffRe", "audAlwaysCc", "audExtra", "audEmpEmail", "audBranchEmail"];
   const NUM = ["audMaxPerHour", "audExamples", "audMaxTo"], CHK = ["audEnabled", "audPdaToo", "audFallbackAll"];
-  const DEF = { audEnabled: false, audMode: "draft", audFolder: "bill audit", audFolders: [], audGeminiKey: "", audSenders: "bill_?audit", audExamples: 3, audMaxPerHour: 20, audExtra: "", audPdaToo: false, audStaffRe: "booking", audFallbackAll: true, audMaxTo: 8, audEmpEmail: "", audBranchEmail: "", audAlwaysCc: "", audSince: 0 };
+  const DEF = { audEnabled: false, audMode: "draft", audFolder: "bill audit", audFolders: [], audGeminiKey: "", audSenders: "audit", audExamples: 3, audMaxPerHour: 20, audExtra: "", audPdaToo: false, audStaffRe: "booking", audFallbackAll: true, audMaxTo: 8, audEmpEmail: "", audBranchEmail: "", audAlwaysCc: "", audSince: 0 };
   const say = t => { $("audStatus").textContent = t; };
   const fmt = t => t ? new Date(t).toLocaleString() : "-";
   const esc = v => String(v == null ? "" : v).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -87,6 +87,7 @@
   async function refresh() {
     let st; try { st = await messenger.runtime.sendMessage({ type: "aud-status" }); } catch (e) { return; }
     if (!st || st.error) return;
+    $("audPollInfo").textContent = st.lastPoll ? "Last check (" + fmt(st.lastPoll.t) + "): " + st.lastPoll.summary : "Abhi tak folder check nahi hua";
     $("audDirInfo").textContent = st.counts.emps ? `${st.counts.emps} log, ${st.counts.pda} PDA (saved ${fmt(st.dirUpdated)})` : "upload nahi hua";
     $("audTreeInfo").textContent = st.counts.tree ? `${st.counts.tree} branches (saved ${fmt(st.treeUpdated)})` : "upload nahi hua";
     $("audModelList").innerHTML = st.models.length
@@ -97,7 +98,7 @@
   $("saveAud").onclick = save;
   $("audModelsBtn").onclick = async () => { await save(); say("Models la raha hoon…"); const r = await messenger.runtime.sendMessage({ type: "aud-refresh-models" }); say(r && r.error ? "Error: " + r.error : `${r.count} Gemini models mile (pehle: ${r.first.join(", ")})`); refresh(); };
   $("audTest").onclick = async () => { await save(); say("Khuli hui mail par test chal raha hai (review window me reply khulegi)…"); const r = await messenger.runtime.sendMessage({ type: "aud-test" }); say(r && r.error ? "Error: " + r.error : "Test: " + (r.status || JSON.stringify(r).slice(0, 300))); refresh(); };
-  $("audRun").onclick = async () => { await save(); const r = await messenger.runtime.sendMessage({ type: "aud-poll" }); say(r && r.skipped ? "Skipped: " + r.skipped + " (enable + API key chahiye)" : `${(r && r.queued) || 0} mail queue me`); setTimeout(refresh, 4000); };
+  $("audRun").onclick = async () => { await save(); const r = await messenger.runtime.sendMessage({ type: "aud-poll" }); say(r && r.summary ? r.summary : "Check nahi chala"); setTimeout(refresh, 4000); };
   $("audBackfill").onclick = async () => { await messenger.storage.local.set({ audSince: Date.now() - 24 * 3600e3 }); say("Pichle 24 ghante ki mails bhi process hongi."); };
   load();
 })();

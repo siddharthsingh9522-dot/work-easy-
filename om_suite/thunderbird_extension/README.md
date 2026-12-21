@@ -50,3 +50,10 @@ Setup: Options -> Bill Audit: Gemini key, folder naam, directory.xlsx + branch_f
 
 ### v2.4.1
 Options -> Bill Audit me ab aapke saare mail accounts ke **folders ki list** aati hai (filter box ke saath). Jo folder(s) chahiye unhe tick karo - turant save ho jata hai. Koi folder tick na ho to purana fallback naam ("bill audit") use hota hai.
+
+### v2.4.2 (bug fix: mail folder me thi par reply nahi bani)
+* Pehle sirf ON karne ke **baad** aayi mails dekhi jaati thi - ON se pehle ki **unread** mail silently chhut jaati thi. Ab folder ki **unread** mails (pichle 7 din) hamesha process hoti hain; read mails sirf tab jab ON ke baad aayi hon.
+* Mail skip hone par ab Options -> activity log me **wajah** likhi aati hai (sender match nahi hua, apni hi mail, hourly limit ...). Pehle chup-chaap skip hoti thi.
+* "Allowed senders" ab `bill.audit`, `bill_audit`, `billaudit` sab pakadta hai (default: `audit`).
+* "Check folder now" ab batata hai: kaun sa folder, kitni mails mili, kitni queue me gayi, kitni pehle se done / purani read.
+* Purane Thunderbird (folderId support nahi) ke liye folder-object fallback; model list me `*-pro-latest` ab flash models ke baad aata hai.

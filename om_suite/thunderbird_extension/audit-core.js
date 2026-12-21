@@ -162,7 +162,7 @@ var AUDC = (function () {
     const fam = /flash-lite|flashlite/.test(n) ? 1 : /flash/.test(n) ? 0 : /pro/.test(n) ? 2 : 3;
     const vm = /gemini-(\d+(?:\.\d+)?)/.exec(n), ver = vm ? parseFloat(vm[1]) : 0;
     const latest = /-latest$/.test(n), pre = /preview|exp/.test(n) ? 10 : 0;
-    if (latest) return fam <= 1 ? fam * 10 - 10000 : 1000 + fam * 1000 - 9990;
+    if (latest) return fam <= 1 ? fam * 10 - 10000 : 1000 + fam * 1000 - 990;
     return 1000 + fam * 1000 - ver * 10 + pre;
   }
   function rankModels(list) {
