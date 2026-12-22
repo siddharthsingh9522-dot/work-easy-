@@ -122,6 +122,8 @@ def enqueue_send(owner, mail: dict, batch: str, identity_email: str = "", bcc_li
         "identity_email": identity_email or "", "attachment": att,
         "branch_code": mail.get("branch_code"), "branch_name": mail.get("branch_name"),
         "ref": mail.get("ref"),            # which workflow row this job belongs to (module + code)
+        "match_old": bool(mail.get("match_old")),   # Bill mail: extension takes To/CC from the old mails in the user's Bill Mail folder
+        "match": mail.get("match") if mail.get("match_old") else None,
     }
     label = str(mail.get("branch_code") or mail.get("label") or "")
     with _conn() as c:

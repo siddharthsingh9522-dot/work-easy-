@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "OM Suite Mail Bridge",
-  "version": "2.4.7",
-  "description": "Sends OM Suite mail through your own Thunderbird account, opens CN Query / Party Code from mails, and auto-replies to Bill Audit mails with Gemini.",
+  "version": "2.5.0",
+  "description": "Sends OM Suite mail through your own Thunderbird account (Bill mails: To/CC from your old mails in the Bill Mail folder), opens CN Query / Party Code from mails, and auto-replies to Bill Audit mails with Gemini.",
   "browser_specific_settings": {
     "gecko": {
       "id": "om-suite-bridge@omlogistics.local",
@@ -34,7 +34,9 @@
       "cn-bg.js",
       "party-bg.js",
       "audit-core.js",
-      "audit-bg.js"
+      "audit-bg.js",
+      "bill-core.js",
+      "bill-bg.js"
     ],
     "persistent": true
   },

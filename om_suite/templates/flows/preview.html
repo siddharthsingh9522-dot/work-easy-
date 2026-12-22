@@ -17,6 +17,7 @@
     <label class="field" style="margin:0;min-width:240px" id="testBox"><input type="email" id="testTo" value="{{ default_test_to }}" placeholder="test@company.com"></label>
     <label class="check"><input type="radio" name="via" value="tb" checked> Thunderbird</label>
     <label class="check"><input type="radio" name="via" value="smtp" {{ 'disabled' if not smtp_ok }}> SMTP{% if not smtp_ok %} <span class="muted small">(<a href="{{ url_for('main.settings') }}">Settings</a>)</span>{% endif %}</label>
+    {% if slug == 'bill' %}<label class="check" title="Thunderbird extension: Options → Bill Mail me folder chuno"><input type="checkbox" id="matchOld" checked> 📂 Bhejte waqt <b>Bill Mail folder</b> ki purani 3-4 mails se To/CC lo <span class="muted small">(sirf asli Thunderbird send; test me kabhi nahi)</span></label>{% endif %}
   </div>
   <div class="row-actions" style="margin-top:.7rem">
     <button class="btn ghost sm" id="selAll" type="button">Select all</button><button class="btn ghost sm" id="selNone" type="button">Select none</button>

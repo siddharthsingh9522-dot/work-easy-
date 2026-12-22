@@ -205,7 +205,7 @@ def test_smtp_rejects_bad_input_and_never_echoes_password(app, ready, smtp_serve
 def test_mail_center_respects_module_access(app, admin):
     u = app.test_client()
     do_signup(u, "Ravi", "ravi@x.com")
-    admin_post(admin, f"/admin/users/{user_id_for('ravi@x.com')}/action", action="approve", modules=["paid_topay"])
+    admin_post(admin, f"/admin/users/{user_id_for('ravi@x.com')}/action", action="approve", modules=["customer_search"])    # paid_topay now also opens the bridge pages (CN Query)
     do_login(u, "ravi@x.com")
     for path in ("/dbp/mail", "/dbp/mail/bridge", "/dbp/mail/extension.zip", "/dbp/mail/progress?batch=x"):
         assert u.get(path).status_code == 403, path

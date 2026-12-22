@@ -314,3 +314,58 @@ def test_rows_without_a_directory_email_show_an_empty_box_not_the_word_none(tbb)
     row302 = page.split('data-code="302"')[1].split("</tr>")[0]
     assert 'class="em" value=""' in row302 and "None" not in row302
     assert status(tbb)["rows"]["302"]["review"] == "pending"
+
+
+# ================================================================= Bill: To / CC from the old mails (extension, match_old)
+def bill_job_payload(c):
+    (job,) = bq.poll(ME, 10)
+    return job["payload"]
+
+
+def test_bill_real_send_can_ask_the_extension_to_use_the_old_mails(me):
+    upload(me, "bill", BILL_HEADERS, BILL_ROWS)
+    api(me, "bill", "confirm", {"selected": ["301"]})
+    r = api(me, "bill", "send/301", {"email": "inch@omlogistics.co.in", "via": "tb", "match_old": True}).get_json()
+    assert r["ok"] and r["status"] == "queued_thunderbird"
+    p = bill_job_payload(me)
+    assert p["match_old"] is True and p["to"] == ["inch@omlogistics.co.in"]          # the app's own list is still the fallback
+    assert p["match"] == {"branch_code": "301", "branch_name": "AHMEDABAD", "party_names": ["ACME LTD"], "bill_nos": ["B-77", "B-78"]}
+
+
+def test_old_mail_matching_is_never_requested_for_tests_smtp_or_other_flows(me, tbb):
+    upload(me, "bill", BILL_HEADERS, BILL_ROWS)
+    api(me, "bill", "confirm", {"selected": ["301"]})
+    api(me, "bill", "send/301", {"email": "inch@omlogistics.co.in", "via": "tb", "match_old": True, "test": True, "test_to": "me@x.com"})
+    p = bill_job_payload(me)
+    assert p["match_old"] is False and p["match"] is None and p["to"] == ["me@x.com"]        # test mode: recipients untouched
+    api(tbb, "tbb", "confirm", {"selected": ["301"]})
+    api(tbb, "tbb", "send/301", {"email": "inch@omlogistics.co.in", "via": "tb", "match_old": True})
+    p = bill_job_payload(me)
+    assert p["match_old"] is False and p["match"] is None                                    # TBB mail: not a bill mail
+
+
+def test_send_all_passes_the_switch_and_default_is_off(me):
+    upload(me, "bill", BILL_HEADERS, BILL_ROWS)
+    api(me, "bill", "confirm", {"selected": ["301"]})
+    api(me, "bill", "review/301", {"email": "inch@omlogistics.co.in"})
+    r = api(me, "bill", "send_all", {"via": "tb", "match_old": True, "items": {"301": {"email": "inch@omlogistics.co.in", "cc": "", "bcc": ""}}}).get_json()
+    assert r["ok"] and r["queued"] == 1 and bill_job_payload(me)["match_old"] is True
+    page = me.get("/mail/bill/preview").get_data(as_text=True)
+    assert 'id="matchOld"' in page
+
+
+def test_preview_has_the_old_mail_switch_only_on_the_bill_flow(me, tbb):
+    upload(me, "bill", BILL_HEADERS, BILL_ROWS)
+    assert 'id="matchOld"' in me.get("/mail/bill/preview").get_data(as_text=True)
+    assert 'id="matchOld"' not in me.get("/mail/tbb/preview").get_data(as_text=True)
+
+
+def test_extension_files_are_wired_together():
+    import os
+    ext = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "thunderbird_extension")
+    man = json.load(open(os.path.join(ext, "manifest.json"), encoding="utf-8"))
+    scripts = man["background"]["scripts"]
+    assert scripts.index("bill-core.js") < scripts.index("bill-bg.js") and "background.js" in scripts
+    bg = open(os.path.join(ext, "background.js"), encoding="utf-8").read()
+    assert "p.match_old" in bg and 'startsWith("bill-")' in bg
+    assert "bill-options.js" in open(os.path.join(ext, "options.html"), encoding="utf-8").read()

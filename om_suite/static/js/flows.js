@@ -19,7 +19,8 @@
   }
   function opts() {
     var test = document.getElementById('testOn').checked;
-    return { test: test, test_to: document.getElementById('testTo').value, via: document.querySelector('input[name=via]:checked').value };
+    var mo = document.getElementById('matchOld');
+    return { test: test, test_to: document.getElementById('testTo').value, via: document.querySelector('input[name=via]:checked').value, match_old: !!(mo && mo.checked) };
   }
   var pillMap = { SENT: 'live', FAILED: 'blocked', SKIPPED: 'warn', SENDING: 'soon', QUEUED: 'soon', DRAFT: '' };
   var rvMap = { ok: 'live', manual_ok: 'live', review: 'warn', missing: 'blocked', ai_error: 'blocked', unavailable: '', pending: '' };

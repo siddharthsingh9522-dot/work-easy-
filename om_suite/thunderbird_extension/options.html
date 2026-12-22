@@ -98,6 +98,29 @@
 </div>
 
 <div class="row">
+  <h1 style="font-size:18px;">Bill Mail - purani mails se To / CC</h1>
+  <p class="hint">Aapki purani bill mails jis <b>folder</b> me hain (jaise "BILL MAIL") use yahan chuno. Web app se Bill Generated Mail Thunderbird se bhejte waqt extension us folder me us <b>branch ki 3-4 sabse nayi purani mail</b> dhoondhta hai aur <b>To / CC wahi rakhta hai jo un mails me the</b> (naam bhi waise hi). Jo log sirf 1 purani mail me the unhe chhod diya jata hai (neeche "kam se kam kitni mails me" se badlo). Mail na mile to web app ke recipients use hote hain. <b>Test mode me recipients kabhi nahi badalte.</b></p>
+  <div class="check"><input id="billUseOld" type="checkbox"><span><b>Bill mail bhejte waqt purani mails se To / CC lo</b></span></div>
+  <label>Bill Mail folder <span class="hint">(jisme purani bill mails hain - tick karo, turant save ho jata hai)</span></label>
+  <input id="billFolderFilter" placeholder="folder dhoondo… (jaise bill mail)">
+  <div id="billFolderBox" style="max-height:230px;overflow:auto;border:1px solid #cbd5e1;border-radius:8px;background:#fff;padding:6px;margin-top:6px"></div>
+  <div class="hint" id="billFolderInfo" style="margin-top:4px"></div>
+  <button id="billFolderRefresh" type="button">Folders list refresh</button>
+  <label>Kitni purani mails dekhni hain</label><input id="billCount" type="number" min="1" max="10">
+  <label>Address kam se kam kitni purani mails me ho <span class="hint">(2 = 4 me se kam se kam 2 me; 1 = kisi bhi ek me ho to le lo)</span></label><input id="billMinAgree" type="number" min="1" max="10">
+  <label>Kitne din purani mails tak dekhein</label><input id="billDays" type="number" min="30" max="3650">
+  <label>Folder me max kitni mails padhni hain <span class="hint">(subject se kam mile tab)</span></label><input id="billScan" type="number" min="50" max="3000">
+  <div class="check"><input id="billKeepApp" type="checkbox"><span>Web app ke suggest kiye recipients bhi jodo (purani mails ke upar extra)</span></div>
+  <div class="check"><input id="billRequire" type="checkbox"><span>Purani mail na mile to mail <b>mat bhejo</b> (row FAILED ho jayegi)</span></div>
+  <button id="saveBill">Save Bill Mail settings</button>
+  <label>Test (kuch bhejta nahi): branch code <span class="hint">(optional: party name)</span></label>
+  <div style="display:flex;gap:8px"><input id="billTestCode" placeholder="2605" style="max-width:140px"><input id="billTestParty" placeholder="party name (optional)"></div>
+  <button id="billTest" type="button">Test match</button>
+  <div id="billStatus" class="status">Ready.</div>
+  <div id="billResult" style="margin-top:10px"></div>
+</div>
+
+<div class="row">
   <h1 style="font-size:18px;">Search Folders</h1>
   <p class="hint">Yahan se choose karein ki match dhoondte waqt kaunse folder(s) mein search ho.
      Kuch bhi select nahi karenge to default behaviour chalega — har account ka auto-detected "Sent" folder.</p>
@@ -107,5 +130,5 @@
 </div>
 
 <script src="options.js"></script>
-<script src="lib/xlsx.mini.min.js"></script><script src="audit-core.js"></script><script src="audit-options.js"></script>
+<script src="lib/xlsx.mini.min.js"></script><script src="audit-core.js"></script><script src="audit-options.js"></script><script src="bill-options.js"></script>
 </body></html>

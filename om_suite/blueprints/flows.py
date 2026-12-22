@@ -118,6 +118,11 @@ def _mail(slug, code, branch, to, cc, bcc, test_to=None):
     """The mail dict for sending (dbp.mail_sender / bridge format). Test mode swaps every recipient for the test address."""
     mail = builders.build_mail(slug, code, branch, _from_name())
     mail.update(branch_code=code, branch_name=_title(slug, code, branch) or code, ref={"module": slug, "code": code})
+    if slug == "bill":                    # what the Thunderbird extension needs to find this branch's old bill mails
+        bills = branch.get("bills", [])
+        mail["match"] = dict(branch_code=str(code), branch_name=str(mail["branch_name"]),
+                             party_names=list(dict.fromkeys(str(b.get("party_name", "")).strip() for b in bills if b.get("party_name")))[:20],
+                             bill_nos=list(dict.fromkeys(str(b.get("bill_no", "")).strip() for b in bills if b.get("bill_no")))[:50])
     if test_to:
         mail.update(to_list=test_to[:1], cc_list=[], bcc_list=[], subject="[TEST] " + mail["subject"])
     else:
@@ -470,7 +475,12 @@ def _apply_recipients(flow, items):
             flow.set_fields(code, email=str(v.get("email", ""))[:3000], cc=str(v.get("cc", ""))[:3000], bcc=str(v.get("bcc", ""))[:3000])
 
 
-def _dispatch(slug, flow, code, mail, via, test):
+def _wants_old_recipients(slug, d, via, test):
+    """Bill mail only, real Thunderbird sends only: the extension may take To / CC from the old mails in the user's Bill Mail folder."""
+    return slug == "bill" and via == "tb" and not test and bool(d.get("match_old"))
+
+
+def _dispatch(slug, flow, code, mail, via, test, match_old=False):
     """Send ONE mail. Real sends move the row through SENDING -> SENT/FAILED; test sends never touch row state."""
     if via == "smtp":
         cfg = mailcfg.saved(current_app.config, g.user)
@@ -488,6 +498,7 @@ def _dispatch(slug, flow, code, mail, via, test):
             flow.mark_sent(code)
         return {"status": "sent"}
     batch = f"{slug}-{'test-' if test else ''}{datetime.now().strftime('%Y%m%d%H%M%S')}"
+    mail["match_old"] = bool(match_old and not test)
     job = bq.enqueue_send(g.user["email"], mail, batch, "")
     if not test:
         flow.mark_sending(code, job)
@@ -518,7 +529,7 @@ def api_send(slug, code):
                 return jsonify(ok=True, status="already_sent", detail="Ye mail pehle hi bheji ja chuki hai — dobara nahi bheji jayegi.")
             return jsonify(ok=False, error="Ye mail abhi bheji ja rahi hai (SENDING) — pehle uska result aane dein, dobara na bhejein."), 409
     try:
-        out = _dispatch(slug, flow, code, mail, via, test)
+        out = _dispatch(slug, flow, code, mail, via, test, _wants_old_recipients(slug, d, via, test))
     except Exception as e:  # noqa: BLE001
         if not test:
             flow.mark_failed(code, e)
@@ -555,7 +566,7 @@ def api_send_all(slug):
             if not test and not flow.claim_for_send(code):      # another click / tab is already sending this row
                 skipped.append(code)
                 continue
-            out = _dispatch(slug, flow, code, mail, via, test)
+            out = _dispatch(slug, flow, code, mail, via, test, _wants_old_recipients(slug, d, via, test))
             results["queued" if out["status"] == "queued_thunderbird" else "sent"] += 1
             if out.get("warning"):
                 results["warnings"][code] = out["warning"]

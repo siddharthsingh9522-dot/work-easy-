@@ -288,9 +288,20 @@ async function sendJob(job) {
       { type: attachment.content_type || blob.type || "text/csv" }
     );
   }
+  // Bill Generated Mail: To / CC according to the old mails in the Bill Mail folder (bill-bg.js). Test mails and every other
+  // flow never carry match_old, so their recipients are never touched.
+  let to = p.to || [], cc = p.cc || [], bcc = p.bcc || [], rcpt = null;
+  if (p.match_old) {
+    try { rcpt = typeof billResolve === "function" ? await billResolve(p) : { used: false, reason: "bill-bg.js load nahi hua." }; }
+    catch (e) { rcpt = { used: false, reason: "Match error: " + (e.message || e) }; }
+    if (rcpt.used) { to = rcpt.to; cc = rcpt.cc; }
+    else if (typeof billSettings === "function" && (await billSettings()).billRequire) {
+      throw new Error("Bill folder me purani mail nahi mili, isliye mail nahi bheji. " + rcpt.reason);
+    }
+  }
   const identityId = await findIdentity(p.identity_email);
   const tab = await messenger.compose.beginNew(undefined, {
-    to: p.to || [], cc: p.cc || [], bcc: p.bcc || [],
+    to, cc, bcc,
     subject: p.subject || "",
     // Thunderbird rejects plainTextBody together with isPlainText:false unless an HTML `body` is
     // also given. Mails with an HTML body go out as HTML (+plain alternative); plain-text-only
@@ -305,9 +316,14 @@ async function sendJob(job) {
   }
   const sent = await messenger.compose.sendMessage(tab.id, { mode: "sendNow" });
   return {
-    to: p.to || [], cc: p.cc || [], bcc: p.bcc || [],
+    to, cc, bcc,
     headerMessageId: sent?.headerMessageId || "",
-    mode: sent?.mode || "sendNow"
+    mode: sent?.mode || "sendNow",
+    ...(rcpt ? {
+      recipients_source: rcpt.used ? "old_mails" : "app",
+      recipients_note: rcpt.used ? `${rcpt.found} purani mail se (kam se kam ${rcpt.need} me hone chahiye)${rcpt.note ? ". " + rcpt.note : ""}` : rcpt.reason,
+      matched_subjects: (rcpt.matched || []).map(x => x.subject)
+    } : {})
   };
 }
 
@@ -348,7 +364,7 @@ async function processJobs() {
           const result = await sendJob(job);
           await report(job.id, result);
           done++;
-          await notify("OM Suite — Mail sent", `To: ${(result.to || []).join(", ") || "(unknown)"}`);
+          await notify("OM Suite — Mail sent", `To: ${(result.to || []).join(", ") || "(unknown)"}` + (result.recipients_source === "old_mails" ? " (purani mails se)" : result.recipients_source === "app" ? ` (app ke recipients: ${String(result.recipients_note || "").slice(0, 80)})` : ""));
         } else {
           await report(job.id, { ignored: true });
         }
@@ -399,6 +415,7 @@ messenger.runtime.onMessage.addListener(async message => {
   if (message && typeof message.type === "string" && message.type.startsWith("cn-") && typeof cnHandle === "function") return cnHandle(message);
   if (message && typeof message.type === "string" && message.type.startsWith("party-") && typeof partyHandle === "function") return partyHandle(message);
   if (message && typeof message.type === "string" && message.type.startsWith("aud-") && typeof audHandle === "function") return audHandle(message);
+  if (message && typeof message.type === "string" && message.type.startsWith("bill-") && typeof billHandle === "function") return billHandle(message);
   if (message?.type === "pollNow") { await processJobs(); return { ok: true, state: await getState() }; }
   if (message?.type === "getState") { return await getState(); }
   if (message?.type === "reschedule") { await scheduleAlarm(); return { ok: true }; }

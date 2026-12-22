@@ -64,3 +64,17 @@ Options -> Bill Audit me ab aapke saare mail accounts ke **folders ki list** aat
 ### v2.4.4
 * CN ab mail ki table ke "CN NO" column se padha jata hai (7 digit CN bhi). CN Query me data na mile to mail ki row se draft banti hai.
 * Pehle "no CN" hui mails ek baar dobara try hoti hain.
+
+## v2.5.0 - Bill Mail: To / CC purani mails se
+Bill Generated Mail ab Thunderbird se bhejte waqt To / CC **aapki purani bill mails** ke hisaab se rakh sakta hai.
+1. **Options -> "Bill Mail - purani mails se To / CC"** me wo folder tick karo jisme purani bill mails hain (jaise "BILL MAIL"). Tick karte hi save ho jata hai.
+2. Web app -> Bill Generated Mail -> preview me **"Bhejte waqt Bill Mail folder ki purani 3-4 mails se To/CC lo"** (default ON). Sirf **asli Thunderbird send** me kaam karta hai - Test mode, SMTP aur baaki mails (TBB, FTL, Audit...) ke recipients kabhi nahi badalte.
+3. Send ke waqt extension us folder me **us branch ki sabse nayi 4 mails** dhoondhta hai (subject ke Bill No. ke shuru ke digits = branch code, jaise `2605...`; kam mile to folder ki mails padhta hai) aur:
+   * **To / CC wahi rakhta hai jo un mails me the** (naam waise hi, jaise `2601 Mayank DBP <...>`).
+   * Jo address **kam se kam 2 mails me** tha wahi rakhta hai (Options me badal sakte ho; 1 = kisi bhi ek me ho to). Ek-do baar ka extra banda chhoot jata hai.
+   * Koi address To me zyada aur CC me kam tha to To me, warna CC me. CC me wo address nahi jo To me hai.
+   * Purani mails me common To nahi mila to sabse nayi mail ki list jaisi thi waisi.
+4. Purani mail na mile (ya folder tick nahi) to web app ke recipients se bhejta hai - ya Options me **"Purani mail na mile to mail mat bhejo"** tick karo, tab row FAILED ho jayegi aur kuch nahi jayega.
+5. **Test match** button (Options): branch code daalo -> dikhata hai kaun si purani mails mili aur To/CC kya banenge. **Kuch bhejta nahi.**
+6. Kis source se bheji gayi, ye job ke result me jata hai (`recipients_source`: `old_mails` / `app`, aur kin mails se). Desktop notification me bhi.
+Naye files: `bill-core.js` (matching logic), `bill-bg.js` (Thunderbird calls), `bill-options.js`. Tests: `tests/js/bill_core.test.js`, `tests/js/bill_bg.test.js`.

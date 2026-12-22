@@ -1,6 +1,7 @@
 """Thunderbird bridge: per-user tokens, queue, attachments, CSRF-free extension API."""
 import base64
 import json
+import os
 import re
 import time
 
@@ -9,6 +10,8 @@ import pytest
 from conftest import admin_post, csrf, do_login, do_signup
 from core import bridge_queue as bq
 from core.store import user_id_for
+
+EXT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "thunderbird_extension")
 
 MAIL = {"to_list": ["a@x.com"], "cc_list": ["am@x.com"], "bcc_list": [], "subject": "S", "body": "b",
         "html_body": "<p>b</p>", "attachment_bytes": b"PK-data", "attachment_name": "R.xlsx",
@@ -96,7 +99,7 @@ def test_extension_user_needs_mail_center_access_and_active_account(app, admin):
     info = code_of(u)
     c = app.test_client()
     assert c.get("/api/bridge/status", headers=hdr(info)).status_code == 200
-    admin_post(admin, f"/admin/users/{user_id_for('ravi@x.com')}/action", action="save_modules", modules=["paid_topay"])
+    admin_post(admin, f"/admin/users/{user_id_for('ravi@x.com')}/action", action="save_modules", modules=["customer_search"])
     assert c.get("/api/bridge/status", headers=hdr(info)).status_code == 401           # access removed
     admin_post(admin, f"/admin/users/{user_id_for('ravi@x.com')}/action", action="save_modules", modules=["mail_center"])
     assert c.get("/api/bridge/status", headers=hdr(info)).status_code == 200
@@ -129,7 +132,7 @@ def test_extension_zip_has_manifest_at_root(me):
     z = zipfile.ZipFile(io.BytesIO(admin.get("/dbp/mail/extension.zip").data))
     names = z.namelist()
     assert "manifest.json" in names and "background.js" in names and "options.js" in names
-    assert json.loads(z.read("manifest.json"))["version"] == "2.0.0"
+    assert json.loads(z.read("manifest.json"))["version"] == json.loads(open(os.path.join(EXT_DIR, "manifest.json"), encoding="utf-8").read())["version"]
 
 
 def test_cors_preflight_for_extension(app):
