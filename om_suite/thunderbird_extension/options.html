@@ -68,6 +68,8 @@
   <div class="check"><input id="audEnabled" type="checkbox"><span><b>Bill Audit auto-reply ON</b> (sirf ON karne ke baad aane wali mails)</span></div>
   <label>Mode</label>
   <select id="audMode"><option value="draft">Draft - Drafts me save, bhejna aap karoge (recommended)</option><option value="review">Review window - reply ki compose window khulti hai</option><option value="auto">Auto send - seedha bhej do</option></select>
+  <label>Reply kis email ID se jaye <span class="hint">(Sender)</span></label>
+  <select id="audSender"><option value="auto">Auto - jis ID par mail aayi usi se reply jayegi (recommended)</option><option value="default">Thunderbird ka default (jo account me default ho)</option></select>
   <label>Bill Audit folder <span class="hint">(apne mail ke saare folders ki list - jo chahiye wo tick karo, ek se zyada bhi chalenge)</span></label>
   <input id="audFolderFilter" placeholder="folder dhoondo…">
   <div id="audFolderBox" style="max-height:230px;overflow:auto;border:1px solid #cbd5e1;border-radius:8px;background:#fff;padding:6px;margin-top:6px"></div>
