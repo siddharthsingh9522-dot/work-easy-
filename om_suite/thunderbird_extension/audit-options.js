@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id);
   const TEXT = ["audFolder", "audGeminiKey", "audSenders", "audStaffRe", "audAlwaysCc", "audExtra", "audEmpEmail", "audBranchEmail"];
   const NUM = ["audMaxPerHour", "audExamples", "audMaxTo"], CHK = ["audEnabled", "audPdaToo", "audFallbackAll"];
-  const DEF = { audEnabled: false, audMode: "draft", audFolder: "bill audit", audFolders: [], audGeminiKey: "", audSenders: "audit", audExamples: 3, audMaxPerHour: 20, audExtra: "", audPdaToo: false, audStaffRe: "booking", audFallbackAll: true, audMaxTo: 8, audEmpEmail: "", audBranchEmail: "", audAlwaysCc: "", audSince: 0 };
+  const DEF = { audEnabled: false, audMode: "draft", audSender: "auto", audFolder: "bill audit", audFolders: [], audGeminiKey: "", audSenders: "audit", audExamples: 3, audMaxPerHour: 20, audExtra: "", audPdaToo: false, audStaffRe: "booking", audFallbackAll: true, audMaxTo: 8, audEmpEmail: "", audBranchEmail: "", audAlwaysCc: "", audSince: 0 };
   const say = t => { $("audStatus").textContent = t; };
   const fmt = t => t ? new Date(t).toLocaleString() : "-";
   const esc = v => String(v == null ? "" : v).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -38,6 +38,19 @@
   }
   $("audFolderFilter").addEventListener("input", paintFolders);
   $("audFolderRefresh").onclick = loadFolders;
+  async function loadIdentities(cur) {
+    const sel = $("audSender");
+    while (sel.options.length > 2) sel.remove(2);
+    try {
+      for (const a of await messenger.accounts.list(false)) for (const i of (a.identities || [])) {
+        if (!i.email) continue;
+        const o = document.createElement("option");
+        o.value = i.id; o.textContent = `Hamesha ye ID: ${i.email}${i.name ? " (" + i.name + ")" : ""} - ${a.name}`;
+        sel.appendChild(o);
+      }
+    } catch (e) { /* only auto / default then */ }
+    sel.value = [...sel.options].some(o => o.value === cur) ? cur : "auto";
+  }
   async function load() {
     const s = { ...DEF, ...(await messenger.storage.local.get(DEF)) };
     selected = new Map((s.audFolders || []).map(x => [x.key, x]));
@@ -46,6 +59,7 @@
     for (const k of NUM) $(k).value = s[k];
     for (const k of CHK) $(k).checked = !!s[k];
     $("audMode").value = s.audMode;
+    await loadIdentities(s.audSender);
     refresh();
   }
   async function save() {
@@ -54,6 +68,7 @@
     for (const k of NUM) o[k] = Number($(k).value) || DEF[k];
     for (const k of CHK) o[k] = $(k).checked;
     o.audMode = $("audMode").value;
+    o.audSender = $("audSender").value;
     o.audFolders = [...selected.values()];
     try { new RegExp(o.audSenders || "."); new RegExp(o.audStaffRe || "booking"); } catch (e) { return say("Regex galat hai: " + e.message); }
     o.audSince = o.audEnabled && !prev.audSince ? Date.now() : prev.audSince;   // only mails that arrive after switching on
