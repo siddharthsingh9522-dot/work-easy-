@@ -1,7 +1,7 @@
 /* Bill Audit auto-reply (background). New mail in the "bill audit" folder -> Gemini reads it -> CN Query -> recipients from the
    directory / branch finder -> Gemini writes the reply in my own Sent-mail style -> draft / review window / auto-send. */
 const AUD_DEF = {
-  audEnabled: false, audMode: "draft", audFolder: "bill audit", audFolders: [], audGeminiKey: "", audSenders: "audit",
+  audEnabled: false, audMode: "draft", audSender: "auto", audFolder: "bill audit", audFolders: [], audGeminiKey: "", audSenders: "audit",
   audExamples: 3, audMaxPerHour: 20, audExtra: "", audPdaToo: false, audStaffRe: "booking", audFallbackAll: true,
   audMaxTo: 8, audEmpEmail: "", audBranchEmail: "", audAlwaysCc: "", audSince: 0
 };
@@ -255,10 +255,32 @@ function audTemplate(facts, req) {
 }
 
 // ------------------------------------------------------------------ reply
-async function audSendReply(header, group, html, mode, selfSet, s) {
+// Sender ID: "auto" = the identity that received the mail (To / Cc / Delivered-To), or the one picked in Options
+async function audPickIdentity(header, msg, s) {
+  const all = [];
+  for (const a of await messenger.accounts.list(false)) for (const i of (a.identities || [])) if (i.email) all.push({ id: i.id, email: i.email.toLowerCase(), label: i.email });
+  const pick = s.audSender || "auto";
+  if (pick === "default") return null;
+  if (pick !== "auto") { const f = all.find(x => x.id === pick); if (f) return { ...f, how: "Options me chuni hui ID" }; }
+  const hv = k => [].concat((msg.headers || {})[k] || []).flatMap(audMails);
+  const cands = [...(header.recipients || []).flatMap(audMails), ...(header.ccList || []).flatMap(audMails), ...(header.bccList || []).flatMap(audMails), ...hv("delivered-to"), ...hv("x-original-to"), ...hv("x-envelope-to")];
+  for (const e of cands) { const f = all.find(x => x.email === e); if (f) return { ...f, how: "mail isi ID par aayi thi" }; }
+  return null;
+}
+
+async function audSendReply(header, group, html, mode, selfSet, s, ident) {
   const to = group.to, cc = AUDC.uniq([...audMails(header.author), ...(header.recipients || []).flatMap(audMails), ...(header.ccList || []).flatMap(audMails), ...audMails(s.audAlwaysCc)])
     .filter(e => !to.includes(e) && !selfSet.has(e) && !/no-?reply/.test(e));
-  const tab = await messenger.compose.beginReply(header.id, "replyToAll");
+  let tab;
+  if (ident) { try { tab = await messenger.compose.beginReply(header.id, "replyToAll", { identityId: ident.id }); } catch (e) { tab = null; } }
+  if (!tab) tab = await messenger.compose.beginReply(header.id, "replyToAll");
+  let usedId = null;
+  if (ident) { // make sure the compose window really uses that ID (before the body is touched, because the signature follows the ID)
+    try {
+      let d0 = await messenger.compose.getComposeDetails(tab.id);
+      if (d0 && d0.identityId !== ident.id) { await messenger.compose.setComposeDetails(tab.id, { identityId: ident.id }); await audSleep(500); }
+    } catch (e) { /* checked again below */ }
+  }
   let det = null;
   for (let i = 0; i < 6; i++) { det = await messenger.compose.getComposeDetails(tab.id); if (det && (det.body || det.plainTextBody)) break; await audSleep(300); }
   const ours = `<div>${html}</div><br>`;
@@ -269,13 +291,19 @@ async function audSendReply(header, group, html, mode, selfSet, s) {
     patch = { to, cc, body: m ? body.slice(0, m.index + m[0].length) + ours + body.slice(m.index + m[0].length) : ours + body };
   }
   await messenger.compose.setComposeDetails(tab.id, patch);
-  if (mode === "auto") { await messenger.compose.sendMessage(tab.id, { mode: "sendNow" }); return { to, cc, sent: true }; }
+  let idOk = true;
+  if (ident) {
+    try { usedId = (await messenger.compose.getComposeDetails(tab.id)).identityId; } catch (e) { /* unknown */ }
+    idOk = !usedId || usedId === ident.id;
+    if (!idOk && mode === "auto") mode = "draft"; // never auto-send from an ID that was not asked for
+  }
+  if (mode === "auto") { await messenger.compose.sendMessage(tab.id, { mode: "sendNow" }); return { to, cc, sent: true, idOk }; }
   if (mode === "draft") {
     await messenger.compose.saveMessage(tab.id, { mode: "draft" });
     try { await messenger.windows.remove(tab.windowId); } catch (e) { try { await messenger.tabs.remove(tab.id); } catch (_) { /* leave it open */ } }
-    return { to, cc, sent: false, drafted: true };
+    return { to, cc, sent: false, drafted: true, idOk };
   }
-  return { to, cc, sent: false, review: true }; // compose window stays open for review
+  return { to, cc, sent: false, review: true, idOk }; // compose window stays open for review
 }
 
 // ------------------------------------------------------------------ main pipeline
@@ -300,6 +328,9 @@ async function audProcess(header, opts) {
 
   const msg = await audRead(header.id);
   const idx = await audIndex();
+  let ident = null;
+  try { ident = await audPickIdentity(header, msg, s); } catch (e) { notes.push("Sender ID check fail: " + e.message); }
+  notes.push(ident ? `Reply ID: ${ident.label} (${ident.how})` : "Reply ID: Thunderbird ka default (is mail ke recipients me koi apni ID nahi mili)");
   // 1) Gemini reads the mail -> CN numbers
   let ext = null, model = "";
   try { const r = await audGenJson(AUD_SYS_EXTRACT, audExtractPrompt(header, msg.text)); ext = r.json; model = r.model; }
@@ -355,7 +386,8 @@ async function audProcess(header, opts) {
     } catch (e) { if (e.fatal) throw e; notes.push("Gemini compose failed: " + e.message); }
     if (!html || html.length < 40) { html = audTemplate(g.facts, ext && ext.audit_request); usedTemplate = true; if (mode === "auto") mode = "draft"; }
     try {
-      const sent = await audSendReply(header, g, html, mode, selfSet, s);
+      const sent = await audSendReply(header, g, html, mode, selfSet, s, ident);
+      if (sent.idOk === false) notes.push(`Thunderbird ne ID ${ident.label} set nahi hone di - reply draft me rakhi hai, sender check kar lo`);
       Object.assign(entry, sent, { status: sent.sent ? "sent" : (sent.drafted ? "draft saved" : "review window opened") + (g.to.length ? "" : " (TO khali - email nahi mili)"), model, usedTemplate });
     } catch (e) { entry.status = "reply failed: " + e.message; }
     results.push(entry);
