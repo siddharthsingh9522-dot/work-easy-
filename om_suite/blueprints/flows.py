@@ -146,12 +146,18 @@ def _audit_signature():
     return saved or f"Thanks & Regards\n{g.user['name']}"
 
 
+def _bill_signature():
+    """Bill mail Regards box: what this user saved last time (even an empty box = no signature); first time a plain 'Thanks & Regards'."""
+    saved = ws().blob_get("bill_signature")
+    return saved.get("text", "") if saved is not None else f"Thanks & Regards\n{g.user['name']}"
+
+
 def _index_view(slug):
     flow = flow_for(slug)
     return render_template("flows/index.html", slug=slug, cfg=FLOWS[slug], has=bool(flow.branches()),
                            source=flow.source(), dir_ok=bool(directories.load()), ai_on=ai.enabled(),
                            draft=ws().blob_get("previous_draft") if slug == "previous" else None,
-                           signature=_audit_signature() if slug == "audit" else "",
+                           signature=_audit_signature() if slug == "audit" else (_bill_signature() if slug == "bill" else ""),
                            ctrl_ok=bool(controlling.load_mapping()) if slug == "audit" else True)
 
 
@@ -213,7 +219,10 @@ def upload(slug):
             branches = ftl_parser.attach_recipients(branches, directory, FTL_ROLES)
         else:
             branches = bill_parser.parse_bill_report(path)
+            signature = (request.form.get("signature") or "").strip()[:1500]
+            ws().blob_put("bill_signature", {"text": signature})                # saved once, used for every mail from now on
             for bc, b in branches.items():
+                b["signature"] = signature
                 email, name, desig = directory_parser.pick_branch_email(directory, bc)
                 b.update(email=email, contact_name=name, designation=desig)
     except ValueError as e:

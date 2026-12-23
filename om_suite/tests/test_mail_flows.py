@@ -369,3 +369,33 @@ def test_extension_files_are_wired_together():
     bg = open(os.path.join(ext, "background.js"), encoding="utf-8").read()
     assert "p.match_old" in bg and 'startsWith("bill-")' in bg
     assert "bill-options.js" in open(os.path.join(ext, "options.html"), encoding="utf-8").read()
+
+
+# ================================================================= Bill: Regards / signature saved once
+def upload_bill_sig(c, signature):
+    return c.post("/mail/bill/upload", data={"csrf_token": tok(c), "signature": signature, "report_file": (sheet(BILL_HEADERS, BILL_ROWS), "r.xlsx")},
+                  content_type="multipart/form-data")
+
+
+def test_bill_signature_is_saved_once_and_goes_into_every_mail(me):
+    assert "Thanks &amp; Regards\nAdmin" in me.get("/mail/bill/").get_data(as_text=True)            # first time: plain default
+    upload_bill_sig(me, "Thanks & Regards\nDipti\nRetail Billing (H.O)")
+    m = api(me, "bill", "mail/301", method="get").get_json()
+    assert m["text"].endswith("Thanks & Regards\nDipti\nRetail Billing (H.O)")
+    assert "Thanks &amp; Regards<br>Dipti<br>Retail Billing (H.O)" in m["html"] and m["html"].index("</table>") < m["html"].index("Dipti")
+    page = me.get("/mail/bill/").get_data(as_text=True)                                              # remembered for the next upload
+    assert "Retail Billing (H.O)</textarea>" in page
+
+
+def test_bill_signature_can_be_cleared_and_changing_it_does_not_resend_sent_mails(app, me):
+    info = code_of(me)
+    upload_bill_sig(me, "Regards\nOld Name")
+    api(me, "bill", "confirm", {"selected": ["301"]})
+    api(me, "bill", "send/301", {"email": "inch@omlogistics.co.in", "via": "tb"})
+    extension_finishes(app, info)
+    assert status(me, "bill")["rows"]["301"]["status"] == "SENT"
+    upload_bill_sig(me, "Regards\nNew Name")                                                          # same bills, new Regards
+    assert status(me, "bill")["rows"]["301"]["status"] == "SENT"
+    upload_bill_sig(me, "")
+    assert "Regards" not in api(me, "bill", "mail/301", method="get").get_json()["text"]
+    assert 'Contact-…">' in me.get("/mail/bill/").get_data(as_text=True) and 'Contact-…"></textarea>' in me.get("/mail/bill/").get_data(as_text=True)   # box stays empty

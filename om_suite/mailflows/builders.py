@@ -192,5 +192,5 @@ def fingerprint_text(module, branch, from_name=""):
         # like the FTL reminder: a later day's upload is a fresh DRAFT (audit queries get chased), the same day's is not
         return audit_mail.text(branch, from_name) + "\n" + date.today().isoformat()
     if module == "bill":
-        return bill_parser.build_email_text(branch)
+        return bill_parser.build_email_text(branch, with_signature=False)     # a new Regards text must not turn SENT rows into DRAFT again
     return branch.get("subject", "") + branch.get("body", "")

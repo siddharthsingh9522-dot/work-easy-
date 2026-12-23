@@ -29,6 +29,9 @@
 <form class="card" method="post" action="{{ url_for('flows.upload', slug=slug) }}" enctype="multipart/form-data" data-busy="Report padhi ja rahi hai…">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <label class="field">{{ 'TBB / GR report' if slug == 'tbb' else ('FTL pending report' if slug == 'ftl' else ('Audit sheet' if slug == 'audit' else 'Bill generated report')) }} (.xls / .xlsx)<input type="file" name="report_file" accept=".xls,.xlsx" required></label>
+  {% if slug == 'bill' %}
+  <label class="field">Regards / Signature (har mail ke end me; ek baar likho, yaad rakha jata hai)<textarea class="input" name="signature" rows="5" placeholder="Thanks &amp; Regards&#10;Name&#10;Retail Billing (H.O)&#10;Contact-…">{{ signature }}</textarea></label>
+  {% endif %}
   {% if slug == 'audit' %}
   <label class="field">Signature (mail ke end me; yaad rakhi jati hai)<textarea class="input" name="signature" rows="5" placeholder="Regards,&#10;Name&#10;Contact-…&#10;Emp Code- …">{{ signature }}</textarea></label>
   <details class="manage"><summary>Controlling-branch file (branch_find) {% if ctrl_ok %}— saved master use hogi{% else %}— <b>saved master nahi mila</b>{% endif %}</summary><div class="manage-panel">

@@ -98,11 +98,18 @@ def build_table_html(branch):
 def build_table_text(branch):
     return '\n'.join(f"{i}. CN: {_clean(b.get('cn'))} | Bill No: {_clean(b.get('bill_no'))} | Party: {_clean(b.get('party_name'))} | Freight Total: {_clean(b.get('freight_total'))}" for i,b in enumerate(branch.get('bills',[]),1))
 
-def build_email_html(branch):
-    return f"<html><body style='font-family:Arial,sans-serif;font-size:13px;'>{BODY_INTRO_HTML}{build_table_html(branch)}</body></html>"
+def signature_lines(branch):
+    """The Regards block the user saved once (upload form); no signature saved -> no block."""
+    return [ln.rstrip() for ln in (branch.get('signature') or '').strip().splitlines()]
 
-def build_email_text(branch):
-    return BODY_INTRO_TEXT + build_table_text(branch)
+def build_email_html(branch):
+    sig=signature_lines(branch)
+    sig_html=('<p style="margin-top:16px;">'+'<br>'.join(html.escape(ln) for ln in sig)+'</p>') if sig else ''
+    return f"<html><body style='font-family:Arial,sans-serif;font-size:13px;'>{BODY_INTRO_HTML}{build_table_html(branch)}{sig_html}</body></html>"
+
+def build_email_text(branch, with_signature=True):
+    sig=signature_lines(branch) if with_signature else []
+    return BODY_INTRO_TEXT + build_table_text(branch) + (('\n\n'+'\n'.join(sig)) if sig else '')
 
 
 def build_attachment_csv(branch):
