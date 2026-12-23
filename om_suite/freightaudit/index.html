@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -6,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NEXUS FREIGHT AUDIT AI</title>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="regionmail.js"></script>
 <style>
 :root{--bg:#f3f6fb;--panel:#fff;--ink:#172033;--muted:#718096;--line:#e5eaf2;--blue:#2457e6;--nav:#111c35;--red:#d92d45;--orange:#d97706;--green:#168653}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);font:14px Arial,sans-serif;color:var(--ink)}
@@ -88,6 +88,7 @@ footer{text-align:center;padding:22px;color:#8a96aa;font-size:11px}
  <button data-page="analytics">Analytics</button>
  <button data-page="rates">Rate Card & Rules</button>
  <button data-page="history">History & Compare</button>
+ <button data-page="regionmail">Region Mail</button>
 </nav>
 <main>
 <section class="page active" id="dashboard">
@@ -106,6 +107,11 @@ footer{text-align:center;padding:22px;color:#8a96aa;font-size:11px}
    <b>3. Branch Master (zone ke liye zaroori)</b><p class="small muted">Upload BRANCH_MASTER.xlsx — ek baar upload karne par browser yaad rakhta hai</p>
    <input id="masterFile" type="file" accept=".xlsx,.xls">
    <div class="small" id="masterInfo" style="margin-top:6px;color:#d92d45">Master load nahi hua — zone nahi niklenge, REVIEW bahut aayega</div>
+  </div>
+  <div class="uploadbox">
+   <b>4. Branch Finder (controlling branch)</b><p class="small muted">Upload branch_find.xlsx — jo branch Master me nahi hai, uska zone controlling branch ke zone se nikalta hai. Ek baar upload karne par browser yaad rakhta hai</p>
+   <input id="treeFile" type="file" accept=".xlsx,.xls">
+   <div class="small" id="treeInfo" style="margin-top:6px;color:#d92d45">Branch Finder load nahi hua (optional, par zone zyada milenge)</div>
   </div>
  </div>
  <div class="row" style="margin:12px 0">
@@ -216,6 +222,37 @@ footer{text-align:center;padding:22px;color:#8a96aa;font-size:11px}
  </div>
  <div class="panel"><h3>Daily Comparison</h3><div id="compareResult" class="muted small">Save at least two audit snapshots to compare them.</div></div>
 </section>
+<section class="page" id="regionmail">
+ <h2>Region Mail — one click, branch-wise</h2>
+ <div class="notice" style="margin-bottom:12px">Audit ke error wale dockets branch-wise group hote hain. Har branch ki mail me <b>CN_ENTER_BY</b> wale ka email (To), Booking in-charge / booking wale (To), aur unke Branch Manager + Branch In-charge (CC) automatic lagte hain (Area Manager nahi). Mail Gemini likhta hai, docket table code se banti hai, aur bhejna aapke Thunderbird extension se hota hai.</div>
+ <div class="panel">
+  <div class="row">
+   <div class="uploadbox"><b>Employee Directory</b><p class="small muted">directory.xlsx — ek baar upload karo, browser yaad rakhega</p><input id="rmDirFile" type="file" accept=".xlsx,.xls"><div class="small" id="rmDirInfo" style="margin-top:6px;color:#d92d45">Directory load nahi hui</div></div>
+   <div class="uploadbox"><b>Server / Gemini</b><p class="small muted">Gemini key Netlify me <code>GEMINI_API_KEY</code> naam se add hoti hai</p><button class="secondary" id="rmCheck" type="button">Check server</button><div class="small" id="rmServer" style="margin-top:6px;color:#718096">Check nahi hua</div></div>
+  </div>
+  <div class="row" style="margin-top:12px;align-items:flex-end">
+   <div><label class="small muted">Kaun se dockets</label><div class="small"><label><input type="checkbox" id="rmCrit" checked> Critical</label> &nbsp; <label><input type="checkbox" id="rmWarn"> Warning</label> &nbsp; <label><input type="checkbox" id="rmRev"> Review</label></div></div>
+   <div><label class="small muted">Mail language</label><select id="rmLang"><option value="english">English</option><option value="hinglish">Hinglish</option></select></div>
+   <div><label class="small muted">Signature</label><input type="text" id="rmSign" placeholder="Freight Audit Team"></div>
+   <div><label class="small"><input type="checkbox" id="rmArea"> Area Manager ko bhi CC</label></div>
+  </div>
+  <div class="row" style="margin-top:12px;align-items:flex-end">
+   <div style="flex:0 0 auto"><label class="small"><input type="checkbox" id="rmTest" checked> <b>Test mode</b> (mail sirf neeche wali id par jayegi)</label></div>
+   <div><input type="text" id="rmTestMail" placeholder="Test email (apni mail id)"></div>
+  </div>
+ </div>
+ <div class="panel">
+  <div class="row">
+   <div><label class="small muted">Region</label><select id="rmRegion"><option value="ALL">All regions</option></select></div>
+   <button class="secondary" id="rmGen" type="button" style="flex:0 0 auto">1. Generate mails</button>
+   <button class="secondary" id="rmSend" type="button" style="flex:0 0 auto">2. Send selected via Thunderbird</button>
+   <button class="primary" id="rmOne" type="button" style="flex:0 0 auto">⚡ One Click: Generate + Send</button>
+  </div>
+  <p class="small muted" id="rmStatus" style="margin-top:10px">Audit run karke Generate dabao.</p>
+  <p class="small muted" id="rmCount"></p>
+  <div class="tablewrap" style="max-height:640px"><table><thead><tr><th><button class="secondary" id="rmAll" type="button" style="padding:3px 7px">✓</button></th><th>Region</th><th>Branch</th><th>Dockets</th><th>To</th><th>CC</th><th>Warnings</th><th>Text</th><th>Status</th><th></th></tr></thead><tbody id="rmRows"></tbody></table></div>
+ </div>
+</section>
 </main>
 <footer>NEXUS FREIGHT AUDIT AI • Local browser application • Verify rate-card mapping before commercial decisions</footer>
 <div id="cnPop"></div>
@@ -316,6 +353,50 @@ $('masterFile').addEventListener('change',async e=>{
   if(MST){let saved=saveStore('nexusMaster',{name:f.name,date:new Date().toLocaleString(),recs:MST.recs});boxInfo('masterInfo',`${f.name} • ${MST.count.toLocaleString()} branches • ${MST.zones.length} zones`+(saved?' • saved in browser':' • (browser storage blocked, next time dobara upload karna padega)'),true);autoRerun()}
   $('status').textContent=MST?`Branch Master loaded: ${MST.count.toLocaleString()} branches • zones: ${MST.zones.join(', ')}`:'Master file padhi, par BRANCH CODE / BRANCH NAME aur ZONE columns nahi mile.'}catch(err){alert(err.message)}
 });
+let TREE=null;
+function parseTree(wb){
+ let best=null;
+ for(const n of wb.SheetNames){
+  let rows=sheetRows(wb,n);if(!rows.length)continue;let ks=Object.keys(rows[0]);
+  let pK=ks.find(k=>/CONTROL/i.test(k)),cK=ks.find(k=>/^BRANCH.?CODE$/i.test(k.trim()))||ks.find(k=>/CODE/i.test(k)&&!/CONTROL/i.test(k)),nK=ks.find(k=>/NAME/i.test(k));
+  if(pK&&cK&&(!best||rows.length>best.rows.length))best={rows,pK,cK,nK};
+ }
+ if(!best)return null;
+ return best.rows.map(r=>[String(r[best.cK]??'').trim(),String(best.nK?(r[best.nK]??''):'').trim(),String(r[best.pK]??'').trim()]).filter(x=>x[0]);
+}
+function buildTree(recs){
+ const T={parent:new Map(),name:new Map(),byName:new Map(),count:recs.length,recs};
+ recs.forEach(([c,n,p])=>{let ck=norm(c),pk=norm(p);T.name.set(ck,n);if(pk)T.parent.set(ck,pk);let nk=norm(n);if(nk&&!T.byName.has(nk))T.byName.set(nk,ck)});
+ return T;
+}
+function zoneOfCode(c){
+ let r=MST.byCode.get(c);if(r)return r;
+ let n=TREE&&TREE.name.get(c);if(n){r=MST.byName.get(norm(n));if(r)return r}
+ return null;
+}
+function chainZone(ck,nk){
+ let code=(ck&&(TREE.name.has(ck)||TREE.parent.has(ck)))?ck:(nk?(TREE.byName.get(nk)||null):null);
+ if(!code)return null;
+ const lab=c=>c+(TREE.name.get(c)?' '+TREE.name.get(c):'');
+ let path=[code],seen=new Set([code]),cur=code;
+ for(let i=0;i<10;i++){
+  let z=zoneOfCode(cur);
+  if(z)return{zone:z.zone,state:z.state,src:i===0?`Branch Finder: code ${lab(cur)}`:`Controlling branch: ${path.map(lab).join(' → ')} (zone of ${cur})`};
+  let nx=TREE.parent.get(cur);if(!nx||seen.has(nx))break;path.push(nx);seen.add(nx);cur=nx;
+ }
+ return null;
+}
+$('treeFile').addEventListener('change',async e=>{
+ let f=e.target.files[0];if(!f)return;e.target.value='';
+ try{
+  let wb=await readFile(f),recs=parseTree(wb);
+  if(!recs||!recs.length){$('status').textContent='Branch Finder file padhi, par BRANCH_CODE aur CONTROLLING_BRANCH columns nahi mile.';return}
+  TREE=buildTree(recs);zoneCache.clear();
+  let saved=saveStore('nexusTree',{name:f.name,date:new Date().toLocaleString(),recs});
+  boxInfo('treeInfo',`${f.name} • ${TREE.count.toLocaleString()} branches`+(saved?' • saved in browser':' • (browser storage blocked)'),true);
+  $('status').textContent='Branch Finder loaded: '+TREE.count.toLocaleString()+' branches';autoRerun();
+ }catch(err){alert(err.message)}
+});
 function parseMatrix(ws){
  let aoa=XLSX.utils.sheet_to_json(ws,{header:1,defval:null,raw:true});let best=null;
  for(let i=0;i<Math.min(aoa.length,30);i++){
@@ -381,6 +462,7 @@ function lookupZone(ck,nk,name,code){
  let z;
  let rec;if(ck&&(rec=MST.byCode.get(ck)))return{zone:rec.zone,state:rec.state,src:'Master: branch code'};
  if(nk&&(rec=MST.byName.get(nk)))return{zone:rec.zone,state:rec.state,src:'Master: branch name'};
+ if(TREE){let ch=chainZone(ck,nk);if(ch)return ch}
  let why=`branch ${name?'"'+name+'"':''}${code?' (code '+code+')':''} not found in Branch Master`;
  if(!AUTOZ||!nk)return{zone:null,src:'',why};
  let sp=splitName(name);
@@ -547,7 +629,7 @@ function renderTable(){
  let rows=audits.filter(a=>(b==='ALL'||a.bucket===b||(b==='SEVERE'&&a.severe)||(b==='WRONG'&&a.wrong)||(b==='ERROR'&&a.error))&&(m==='ALL'||a.mode===m)&&(br==='ALL'||a.branch===br)&&(!q||norm([a.cn,a.party,a.branch,a.route,a.source,a.destination,a.error].join(' ')).includes(q)));
  rows=sortRows(rows);lastView=rows;$('resultCount').textContent=rows.length.toLocaleString()+' records shown';
  $('auditRows').innerHTML=rows.slice(0,3000).map(a=>`<tr class="${a.severe?'sev':a.wrong?'wrongf':''}" onclick="showDetail(${a.index})">
- <td><b class="cnl" data-cn="${esc(a.cn)}" title="CN Query dekhne ke liye click karo" onclick="cnOpen(event,this)">${esc(a.cn)}</b></td><td><span class="cnl" data-pc="${esc(cnPartyCode(a))}" data-pn="${esc(a.party)}" title="Party Query dekhne ke liye click karo" onclick="partyOpen(event,this)">${esc(a.party)}</span></td><td>${esc(a.route)}</td><td>${esc(a.mode)}</td><td>${esc(a.unit)}</td>
+ <td><b class="cnl" data-cn="${esc(a.cn)}" title="CN Query dekhne ke liye click karo" onclick="cnOpen(event,this)">${esc(a.cn)}</b></td><td>${esc(a.party)}</td><td>${esc(a.route)}</td><td>${esc(a.mode)}</td><td>${esc(a.unit)}</td>
  <td>${money(a.rate)}</td><td>${money(a.right)}</td><td>${esc(a.flag||a.rule||'—')}</td><td><span class="pill ${a.bucket.toLowerCase()}">${a.bucket}</span></td><td>${money(a.gap)}</td><td style="min-width:300px;font-size:12px">${esc(a.error)}</td></tr>`).join('');
  if(rows.length>3000)$('resultCount').textContent+=' • Showing first 3,000 rows; use filters to narrow.';
 }
@@ -649,6 +731,8 @@ document.querySelectorAll('th[data-sort]').forEach(th=>th.addEventListener('clic
 $('branchFilter').addEventListener('change',renderTable);
 ['rRTL','rNPTP','rAIR','rPKT','rTRAIN','rSURF','rEXP','rLOW','rPKTB'].forEach(i=>$(i).addEventListener('input',updateRuleLogic));
 (function restoreSaved(){
+ let tr=loadStore('nexusTree');
+ if(tr&&tr.recs&&tr.recs.length){try{TREE=buildTree(tr.recs);boxInfo('treeInfo',`${tr.name} • ${TREE.count.toLocaleString()} branches • saved ${tr.date}`,true)}catch(e){TREE=null}}
  let m=loadStore('nexusMaster');
  if(m&&m.recs&&m.recs.length){try{MST=buildMasterFrom(m.recs);boxInfo('masterInfo',`${m.name} • ${MST.count.toLocaleString()} branches • saved ${m.date}`,true)}catch(e){MST=null}}
  let r=loadStore('nexusRate');
@@ -665,8 +749,8 @@ const CN_MAIN=[['CN Date','cnDate'],['Status','currentStatus'],['Reason','reason
 function cnApiCfg(){try{return localStorage.getItem('nexusCnApi')||CN_DEF}catch(e){return CN_DEF}}
 function cnApiUrl(cn){let t=cnApiCfg(),c=encodeURIComponent(cn);return t.includes('{cn}')?t.split('{cn}').join(c):t.replace(/\/$/,'')+'/'+c}
 function cnFd(v){return v?String(v).replace('T',' ').replace(/\.\d+$/,''):v}
-async function cnFetch(u,extra){
- const key=()=>{try{return localStorage.getItem('nexusCnKey')||''}catch(e){return ''}},go=()=>{let k=key(),h=Object.assign(k?{'x-access-key':k}:{},extra||{});return fetch(u,{cache:'no-store',headers:h})};
+async function cnFetch(u){
+ const key=()=>{try{return localStorage.getItem('nexusCnKey')||''}catch(e){return ''}},go=()=>{let k=key();return fetch(u,{cache:'no-store',headers:k?{'x-access-key':k}:{}})};
  let r=await go();
  if(r.status===401){let k=prompt('Access key daalo:');if(k){try{localStorage.setItem('nexusCnKey',k.trim())}catch(e){}r=await go()}if(r.status===401){try{localStorage.removeItem('nexusCnKey')}catch(e){}}}
  return r;
@@ -683,7 +767,7 @@ function cnPlace(){let p=$('cnPop');if(!cnRect)return;let w=p.offsetWidth,h=p.of
 const cnHead=cn=>`<div class="cnh"><b>CN ${esc(cn)}</b><span class="cnx" onclick="cnClose()">✕</span></div>`;
 function cnOpen(ev,el){
  ev.stopPropagation();let cn=String(el.dataset.cn||'').trim();if(!cn)return;
- cnCur=cn;pCur=null;cnRect=el.getBoundingClientRect();$('cnPop').style.display='block';cnPopFill(cn);
+ cnCur=cn;cnRect=el.getBoundingClientRect();$('cnPop').style.display='block';cnPopFill(cn);
 }
 async function cnPopFill(cn,force){
  let p=$('cnPop');p.innerHTML=cnHead(cn)+'<div class="cnb muted small">CN query load ho raha hai…</div>';cnPlace();
@@ -718,7 +802,7 @@ function cnFull(){
  let d=cnCache.get(cnCur);if(!d)return;cnClose();
  let ok=/deliver/i.test(d.main.currentStatus||'');
  $('cnFullTitle').innerHTML='CN Query – '+esc(cnCur)+' <span class="pill '+(ok?'ok':'warning')+'">'+esc(d.main.currentStatus||'—')+'</span>';
- pFull=false;cnShow(d);$('cnFullBox').style.display='flex';
+ cnShow(d);$('cnFullBox').style.display='flex';
 }
 const cnT=(h,rows)=>rows.length?`<div class="tablewrap"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr style="cursor:default">${r.map(c=>`<td>${esc(c??'—')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'<p class="muted small">Koi record nahi.</p>';
 function cnFullHtml(d){
@@ -753,10 +837,11 @@ async function cnAct(cn){
  }catch(e){put(bad('Activity log load nahi hua ('+e.message+')'))}
 }
 const CN_FR=[['Rate Per Unit','cnRatePerKg'],['Rate Per Pkg','cnRatePerPkg'],['ST Charge','cnTCharges'],['Surcharge(%)','cnSurcharge'],['Hamali','cnHamali'],['Service Tax','cnSTax'],['F.O.V.(%)','cnFov'],['Collection Charges','cnCollectionCharges'],['Dtn/Special Del. Charges','cnDetentionCharges'],['ODA/Logistics Charges(%)','cnLogisticsCharges'],['Delivery Charges','cnDeliveryCharges'],['Octroi Charges','cnOctroiCharges'],['Octroi Serv Charges','cnOctroiServCharges'],['Demurage Charges','cnDemurageCharges'],['Other(COD)','cnCodOther']];
+function cnUnitName(v){let k=String(v==null?'':v).trim();return {'1':'PACKET','2':'K/G','3':'FIX'}[k]||(k===''?null:k)}
 function cnFreight(d){
  let f=d.freight||{},n=v=>v==null?'—':Number(v).toFixed(2),R=(l,a,c)=>`<div class="frg"><span class="small muted">${l}</span><span class="fbx">${a}</span><span class="fbx">${c}</span></div>`,
  F=(l,v)=>`<div><label>${l}</label>${v==null?'—':esc(v)}</div>`;
- return `<div class="pk" style="margin-bottom:12px">${F('Total Weight (KG)',f.twgt)}${F('Total Package No',f.tpkgNo)}${F('CN No',cnCur)}${F('Unit Type (code)',f.cnRateUint)}</div><div class="frg small muted"><span></span><b>Rate</b><b>Amount</b></div>`
+ return `<div class="pk" style="margin-bottom:12px">${F('Total Weight (KG)',f.twgt)}${F('Total Package No',f.tpkgNo)}${F('CN No',cnCur)}${F('Unit Type',cnUnitName(f.cnRateUint))}</div><div class="frg small muted"><span></span><b>Rate</b><b>Amount</b></div>`
  +CN_FR.filter(([l,k])=>f[k]!=null||f[k+'A']!=null).map(([l,k])=>R(l,n(f[k]),n(f[k+'A']))).join('')
  +R('Amount',n(f.cnTotal),'')+R('SGST Rate(%)',n(f.cnSgstRate),n(f.cnSgstRateA))+R('CGST Rate(%)',n(f.cnCgstRate),n(f.cnCgstRateA))+R('IGST Rate(%)',n(f.cnIgstRate),n(f.cnIgstRateA))
  +R('Total Amount',n(f.cnTotalTotal),'')+`<div class="pk" style="margin-top:10px">${F('Manual MR No',f.cnManualMrNo)}</div>`;
@@ -768,63 +853,11 @@ function cnSub(k){
  else{t='Freight Details';h=cnFreight(d)}
  $('cnSubT').textContent=t+' – '+cnCur;$('cnSubB').innerHTML=h;$('cnSubBox').style.display='flex';
 }
-function cnCopy(){try{navigator.clipboard.writeText(pFull?pCur:cnCur)}catch(e){}}
-async function cnRefresh(){try{if(pFull)pShow(await partyLoad(pCur,true));else cnShow(await cnLoad(cnCur,true))}catch(e){alert('Refresh fail: '+e.message)}}
+function cnCopy(){try{navigator.clipboard.writeText(cnCur)}catch(e){}}
+async function cnRefresh(){try{cnShow(await cnLoad(cnCur,true))}catch(e){alert('Refresh fail: '+e.message)}}
 document.addEventListener('click',e=>{if(!e.composedPath().includes($('cnPop')))cnClose()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){cnClose();cnCloseFull();$('cnSubBox').style.display='none'}});
-
-/* ===== PARTY QUERY (click party -> mini popup -> click -> full) ===== */
-let pCur=null,pFull=false;const pCache=new Map();
-const pg=(o,n)=>{let k=Object.keys(o).find(k=>k.replace(/\s+/g,'').toLowerCase()===n.replace(/\s+/g,'').toLowerCase());return k?o[k]:''};
-function cnPartyCode(a){let r=a.original||{};for(const n of ['CN_BLLING_PARTY_CODE','CN_BILLING_PARTY_CODE','BILLING_PARTY_CODE','BILLING PARTY CODE','PARTY_CODE','PARTY CODE']){let k=Object.keys(r).find(k=>norm(k)===norm(n));if(k&&r[k]!==''&&r[k]!=null)return String(r[k]).trim()}return''}
-const partyUrl=c=>{let u=cnApiUrl(c);return u.includes('/api/cn/')?u.replace('/api/cn/','/api/party/'):null};
-const pBl=()=>{try{return localStorage.getItem('nexusBl')||''}catch(e){return ''}};
-const pHead=c=>`<div class="cnh"><b>PARTY ${esc(c)}</b><span class="cnx" onclick="cnClose()">✕</span></div>`;
-function pParse(html){
- let doc=new DOMParser().parseFromString(html,'text/html'),t=[...doc.querySelectorAll('table')].find(t=>!t.querySelector('table')&&t.rows[0]&&/ccode/i.test(t.rows[0].textContent)&&/cname/i.test(t.rows[0].textContent));
- if(!t)throw new Error('Party table nahi mili (login ya error page ho sakta hai)');
- let hd=[...t.rows[0].cells].map(c=>c.textContent.trim());
- return [...t.rows].slice(1).map(r=>{let o={};[...r.cells].forEach((c,i)=>o[hd[i]||('Col'+i)]=c.textContent.replace(/\s+/g,' ').trim());return o}).filter(o=>Object.values(o).some(v=>v));
-}
-async function partyLoad(code,force){
- if(!force&&pCache.has(code))return pCache.get(code);
- let u=partyUrl(code);if(location.protocol==='file:'||!u)throw new Error('Party query sirf hosted (Netlify) app me chalta hai');
- let r=await cnFetch(u,pBl()?{'x-bl-code':pBl()}:null),j=await r.json().catch(()=>null);
- if(!r.ok||!j||!j.html)throw new Error('HTTP '+r.status+((j&&j.message)?' – '+j.message:''));
- let rows=pParse(j.html);
- if(!rows.length){let e=new Error('Koi record nahi mila');e.empty=1;throw e}
- let ex=rows.filter(o=>String(pg(o,'CCode')).trim()===String(code).trim()),res={rows:ex.length?ex:rows,all:rows.length};
- pCache.set(code,res);return res;
-}
-function partyOpen(ev,el){
- ev.stopPropagation();let code=String(el.dataset.pc||'').trim();
- cnCur=null;pCur=code||null;cnRect=el.getBoundingClientRect();let p=$('cnPop');p.style.display='block';
- if(!code){p.innerHTML=pHead(el.dataset.pn||'')+'<div class="cnb"><b>Is booking row me party code nahi mila.</b><p class="small muted">Booking file me CN_BLLING_PARTY_CODE (ya PARTY CODE) column chahiye.</p></div>';cnPlace();return}
- partyFill(code);
-}
-async function partyFill(code,force){
- let p=$('cnPop');p.innerHTML=pHead(code)+'<div class="cnb muted small">Party query load ho rahi hai…</div>';cnPlace();
- try{let d=await partyLoad(code,force);if(pCur!==code||cnCur)return;p.innerHTML=partyMini(code,d)}
- catch(e){if(pCur!==code||cnCur)return;p.innerHTML=partyErr(code,e)}
- cnPlace();
-}
-function partyMini(code,d){
- let o=d.rows[0],R=(k,v)=>`<div class="cnr"><span>${k}</span><b>${v?esc(v):'—'}</b></div>`;
- return pHead(code)+`<div class="cnc" onclick="partyFull()"><div style="margin-bottom:6px"><b>${esc(pg(o,'CNAME')||'—')}</b>${d.rows.length>1?` <span class="muted">(+${d.rows.length-1} aur record)</span>`:''}</div>`
- +R('Address',pg(o,'Address'))+R('Booking Loc',pg(o,'Booking Location'))+R('Bill Loc',pg(o,'Bill Loc'))+R('GST No',pg(o,'GST NO'))+R('Type / Verify',[pg(o,'Type'),pg(o,'Verify')].filter(Boolean).join(' • '))+R('Status',pg(o,'Status'))+R('Master Code',pg(o,'Master Code'))+R('Kom',pg(o,'Kom'))+R('Mobile',pg(o,'CUSTOMER MOBILE NO'))+R('Cont Rate',pg(o,'CONT RATE'))
- +'<div class="cnf">Poora Party Query kholne ke liye click karo ▸</div></div>';
-}
-function partyErr(code,e){
- return pHead(code)+`<div class="cnb"><div style="color:#b42335;font-weight:700">${e.empty?'Party record nahi mila':'Party fetch nahi hua ('+esc(e.message)+')'}</div>${e.empty?'<p class="small muted">Code sahi hai to BL code (billing location) ka filter lagi ho sakti hai. "BL code" dabao aur apna billing location code daalo.</p>':''}<div class="row" style="margin-top:8px"><button class="secondary" onclick="partySetBl()">BL code${pBl()?' ('+esc(pBl())+')':''}</button><button class="secondary" onclick="partyFill(pCur,true)">Retry</button></div></div>`;
-}
-function partySetBl(){let t=prompt('Billing Location (BL) code daalo. Khali chhodo to koi BL filter nahi lagega:',pBl());if(t===null)return;try{t.trim()?localStorage.setItem('nexusBl',t.trim()):localStorage.removeItem('nexusBl')}catch(e){}pCache.clear();partyFill(pCur,true)}
-function partyFull(){
- let d=pCache.get(pCur);if(!d)return;cnClose();pFull=true;
- $('cnFullTitle').textContent='Party Query – '+pCur;pShow(d);$('cnFullBox').style.display='flex';
-}
-function pShow(d){
- $('cnFullBody').innerHTML=d.rows.map(o=>`<div class="pks"><div class="pkh">${esc(pg(o,'CNAME'))} (${esc(pg(o,'CCode'))})</div><div class="pkb"><div class="pk">${Object.entries(o).map(([k,v])=>`<div><label>${esc(k)}</label>${v?esc(v):'—'}</div>`).join('')}</div></div></div>`).join('')+(d.all>d.rows.length?`<p class="muted small">Total ${d.all} record mile, exact code wale dikhaye.</p>`:'');
-}
 </script>
+<script src="regionmail-ui.js"></script>
 </body>
 </html>
