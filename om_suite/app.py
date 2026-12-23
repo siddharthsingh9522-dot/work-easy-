@@ -13,6 +13,7 @@ from blueprints import branch as branch_bp
 from blueprints import customer as customer_bp
 from blueprints import dbp as dbp_bp
 from blueprints import flows as flows_bp
+from blueprints import freight_audit as freight_bp
 from blueprints import jobs as jobs_bp
 from blueprints import mail as mail_bp
 from blueprints import om as om_bp
@@ -24,6 +25,7 @@ from core.modules import BY_ID, can_access, grouped_for
 from core.security import csrf_token, verify_csrf
 from core.web import wants_json
 from core.store import build_store
+from tbbfinder import routes as tbb_finder_bp
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -81,6 +83,8 @@ def create_app(config_overrides=None, store=None):
     app.register_blueprint(om_bp.bp)
     app.register_blueprint(jobs_bp.bp)
     app.register_blueprint(bridge_api_bp.bp)
+    app.register_blueprint(freight_bp.bp)
+    app.register_blueprint(tbb_finder_bp.bp)
 
     app.before_request(auth.load_user)
     app.before_request(verify_csrf)

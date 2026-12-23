@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · {{ app_name }}{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+{% block content %}
+<iframe src="{{ src }}" title="{{ title }}" style="width:100%;height:calc(100vh - 110px);border:0;border-radius:10px;background:#fff"></iframe>
+{% endblock %}

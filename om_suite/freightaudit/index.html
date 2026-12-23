@@ -1,0 +1,830 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEXUS FREIGHT AUDIT AI</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#f3f6fb;--panel:#fff;--ink:#172033;--muted:#718096;--line:#e5eaf2;--blue:#2457e6;--nav:#111c35;--red:#d92d45;--orange:#d97706;--green:#168653}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:14px Arial,sans-serif;color:var(--ink)}
+header{background:linear-gradient(120deg,#101b34,#193b76);color:white;padding:20px 26px;display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}
+.brand{font-size:22px;font-weight:800;letter-spacing:1px}.sub{font-size:12px;color:#c8d6f5;margin-top:5px}
+header button{background:#fff;color:#17356e;border:0;border-radius:8px;padding:10px 14px;font-weight:bold;cursor:pointer}
+nav{background:var(--nav);padding:0 22px;display:flex;gap:5px;overflow:auto}
+nav button{background:none;border:0;color:#b9c6df;padding:14px 15px;cursor:pointer;white-space:nowrap}
+nav button.active{color:white;border-bottom:3px solid #70a5ff}
+main{max-width:1600px;margin:auto;padding:22px}
+.page{display:none}.page.active{display:block}
+h2{font-size:19px;margin:0 0 15px}h3{font-size:15px;margin:0 0 12px}
+.muted{color:var(--muted)}.small{font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(130px,1fr));gap:12px;margin:15px 0}
+.card,.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 2px 8px #17203308}
+.kpi{cursor:pointer;transition:.15s}.kpi:hover{transform:translateY(-2px);border-color:#9ab6ff}
+.kpi .num{font-size:25px;font-weight:800;margin:10px 0 4px}.kpi .label{font-size:12px;color:var(--muted)}
+.kpi.red .num{color:var(--red)}.kpi.orange .num{color:var(--orange)}.kpi.green .num{color:var(--green)}.kpi.blue .num{color:var(--blue)}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
+.panel{margin:14px 0}.uploadbox{border:2px dashed #b7c7e7;border-radius:10px;padding:18px;background:#f8faff}
+input,select,button{font:inherit}input[type=file]{max-width:100%}
+input[type=text],select,input[type=number]{border:1px solid #d9e0eb;border-radius:7px;padding:9px;background:white;min-width:0;width:100%}
+button.primary{background:var(--blue);color:white;border:0;border-radius:7px;padding:10px 15px;cursor:pointer;font-weight:bold}
+button.secondary{background:#edf2ff;color:#2348a2;border:1px solid #d8e2ff;border-radius:7px;padding:9px 12px;cursor:pointer}
+button.danger{background:#fff0f1;color:#b42335;border:1px solid #ffd2d7;border-radius:7px;padding:9px 12px;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+.tablewrap{overflow:auto;max-height:590px;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:12px;white-space:nowrap;background:white}
+th{position:sticky;top:0;background:#edf2fa;text-align:left;z-index:1}
+td,th{padding:10px;border-bottom:1px solid #edf0f5}
+tbody tr:hover{background:#f5f8ff;cursor:pointer}
+th[data-sort]{cursor:pointer;user-select:none}th.sorted-asc::after{content:" ▲"}th.sorted-desc::after{content:" ▼"}
+tr.sev td{font-weight:800;background:#fff0f1}tr.sev:hover td{background:#ffe3e6}tr.wrongf td{background:#fff8e7}
+.pill{display:inline-block;border-radius:20px;padding:4px 8px;font-size:11px;font-weight:bold;background:#eef2f7}
+.pill.critical{background:#ffe6e8;color:#b42335}.pill.warning{background:#fff1d6;color:#9a5700}.pill.ok{background:#dff7eb;color:#087443}.pill.review{background:#e9edff;color:#334bb2}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.barline{display:flex;align-items:center;gap:9px;margin:10px 0;font-size:12px}
+.barline span:first-child{width:145px;overflow:hidden;text-overflow:ellipsis}
+.bar{height:10px;background:#e8edf7;border-radius:20px;flex:1;overflow:hidden}
+.bar i{display:block;height:100%;background:#3267e8;border-radius:20px}
+.detail{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.detail div{background:#f5f7fb;padding:10px;border-radius:7px;overflow-wrap:anywhere}
+.detail b{display:block;font-size:11px;color:var(--muted);margin-bottom:5px}
+.rule{padding:10px;border-bottom:1px solid var(--line);font-size:13px}
+.notice{background:#fff8e7;border:1px solid #f3dfae;border-radius:8px;padding:12px;color:#76500a;font-size:12px;line-height:1.5}
+footer{text-align:center;padding:22px;color:#8a96aa;font-size:11px}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}}
+@media(max-width:550px){main{padding:12px}.grid{grid-template-columns:repeat(2,1fr)}.detail{grid-template-columns:1fr 1fr}.brand{font-size:18px}}
+
+.cnl{color:#2457e6;text-decoration:underline dotted;cursor:pointer}.cnl:hover{background:#e3ebff}
+#cnPop{display:none;position:fixed;z-index:1000;width:350px;max-width:calc(100vw - 16px);max-height:80vh;overflow:auto;background:#fff;border:1px solid #c9d6f2;border-radius:12px;box-shadow:0 12px 34px #10204a44;font-size:12px}
+.cnh{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;background:linear-gradient(120deg,#101b34,#193b76);color:#fff;border-radius:12px 12px 0 0}
+.cnx{cursor:pointer;padding:0 4px;font-size:15px}.cnb{padding:12px}.cnc{padding:8px 12px 10px;cursor:pointer}.cnc:hover{background:#f5f8ff}
+.cnr{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid #edf0f5}.cnr span{color:var(--muted);flex:0 0 76px}.cnr b{text-align:right;overflow-wrap:anywhere}
+.cnf{margin-top:9px;text-align:center;color:var(--blue);font-weight:bold}
+#cnFullBox{display:none;position:fixed;inset:0;z-index:1100;background:#0b1530aa;align-items:center;justify-content:center;padding:18px}
+#cnFullIn{background:#fff;border-radius:14px;width:min(1100px,100%);max-height:92vh;overflow:auto}
+
+.pks{border:1px solid #dfe6f6;border-radius:12px;margin:0 0 14px;overflow:hidden}.pkh{background:#e8edff;padding:11px 14px;font-weight:700;color:#2348a2;font-size:12px;letter-spacing:.6px}.pkb{padding:14px}
+.pk{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px 18px}.pk>div{font-size:12px;overflow-wrap:anywhere}.pk label{display:block;font-size:10px;letter-spacing:.5px;color:#7a869a;text-transform:uppercase;margin-bottom:3px}
+.pkt{font-size:11px;font-weight:700;color:#2348a2;letter-spacing:1px;margin:14px 0 10px;padding-bottom:4px;border-bottom:1px solid #b8c6ee}.pkt:first-child{margin-top:0}
+.dmg{background:#fffbe0;border:1px solid #efe3a0;border-radius:8px;padding:12px;margin-bottom:12px}
+.btnb{background:#4b63d9;color:#fff;border:0;border-radius:6px;padding:9px 13px;font-size:11px;font-weight:700;cursor:pointer}
+#cnSubBox{display:none;position:fixed;inset:0;z-index:1200;background:#0b153099;align-items:center;justify-content:center;padding:18px}
+#cnSubIn{background:#fff;border-radius:12px;width:min(620px,100%);max-height:90vh;overflow:auto}
+.frg{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8px;align-items:center;margin:6px 0}.fbx{border:1px solid #d9e0eb;border-radius:6px;padding:9px;font-size:12px;min-height:34px}
+</style>
+</head>
+<body>
+<header>
+ <div><div class="brand">NEXUS FREIGHT AUDIT AI</div><div class="sub">Freight Intelligence • Booking Audit • Rate Validation</div></div>
+ <div class="row" style="flex:0 0 auto">
+  <button onclick="document.querySelector('[data-page=dashboard]').click();document.getElementById('bookingFile').click()">＋ Upload Booking</button>
+  <button onclick="exportExcel()">Export Excel ↓</button>
+ </div>
+</header>
+<nav>
+ <button class="active" data-page="dashboard">Dashboard</button>
+ <button data-page="audit">Audit Dockets</button>
+ <button data-page="analytics">Analytics</button>
+ <button data-page="rates">Rate Card & Rules</button>
+ <button data-page="history">History & Compare</button>
+</nav>
+<main>
+<section class="page active" id="dashboard">
+ <h2>Freight Audit Dashboard</h2>
+ <div class="row">
+  <div class="uploadbox">
+   <b>1. Booking Report</b><p class="small muted">Upload daily booking Excel (.xlsx / .xls / .csv)</p>
+   <input id="bookingFile" type="file" accept=".xlsx,.xls,.csv">
+  </div>
+  <div class="uploadbox">
+   <b>2. Updated Freight Rate Card</b><p class="small muted">Upload FREIGHT INFORMATION.xlsx — ek baar upload karne par browser yaad rakhta hai</p>
+   <input id="rateFile" type="file" accept=".xlsx,.xls">
+   <div class="small" id="rateBoxInfo" style="margin-top:6px;color:#d92d45">Rate card load nahi hua</div>
+  </div>
+  <div class="uploadbox">
+   <b>3. Branch Master (zone ke liye zaroori)</b><p class="small muted">Upload BRANCH_MASTER.xlsx — ek baar upload karne par browser yaad rakhta hai</p>
+   <input id="masterFile" type="file" accept=".xlsx,.xls">
+   <div class="small" id="masterInfo" style="margin-top:6px;color:#d92d45">Master load nahi hua — zone nahi niklenge, REVIEW bahut aayega</div>
+  </div>
+ </div>
+ <div class="row" style="margin:12px 0">
+  <button class="primary" id="runAudit">RUN FREIGHT AUDIT</button>
+  <button class="secondary" onclick="saveSnapshot()">Save Today's Audit</button>
+  <span id="status" class="muted small">Upload a booking report to begin.</span>
+ </div>
+ <div class="grid">
+  <div class="card kpi blue" onclick="showBucket('ALL')"><div class="label">TOTAL BOOKINGS</div><div class="num" id="kTotal">0</div><div class="small muted">Uploaded rows</div></div>
+  <div class="card kpi red" onclick="showBucket('CRITICAL')"><div class="label">CRITICAL DOCKETS</div><div class="num" id="kCritical">0</div><div class="small muted">Immediate review</div></div>
+  <div class="card kpi orange" onclick="showBucket('WARNING')"><div class="label">WARNINGS</div><div class="num" id="kWarning">0</div><div class="small muted">Rule / rate concerns</div></div>
+  <div class="card kpi blue" onclick="showBucket('REVIEW')"><div class="label">REVIEW REQUIRED</div><div class="num" id="kReview">0</div><div class="small muted">Missing / unmatched data</div></div>
+  <div class="card kpi green" onclick="showBucket('OK')"><div class="label">OK RULE MATCHES</div><div class="num" id="kOK">0</div><div class="small muted">Supplied rule matched</div></div>
+ </div>
+ <div class="grid" style="grid-template-columns:repeat(2,minmax(160px,1fr))">
+  <div class="card"><div class="label muted">POTENTIAL FREIGHT GAP</div><div class="num" id="kGap">₹0.00</div><div class="small muted">Only calculable WT arithmetic variance</div></div>
+  <div class="card"><div class="label muted">RATE CARD STATUS</div><div class="num" style="font-size:18px" id="rateStatus">Not uploaded</div><div class="small muted" id="rateSheets">Upload rate card to validate zone rates</div></div>
+ </div>
+ <div class="grid" style="grid-template-columns:repeat(3,minmax(160px,1fr))">
+  <div class="card kpi red" onclick="showBucket('SEVERE')"><div class="label">SEVERE LOW RATE</div><div class="num" id="kSevere">0</div><div class="small muted">CN_RATE_PER_KG at or below limit (top, bold)</div></div>
+  <div class="card kpi orange" onclick="showBucket('WRONG')"><div class="label">WRONG FREIGHT (PKT)</div><div class="num" id="kWrong">0</div><div class="small muted">Low packet freight but high charged weight</div></div>
+  <div class="card kpi"><div class="label">RATE CARD SHORTFALL (EST.)</div><div class="num" id="kLeak">₹0.00</div><div class="small muted">(Right Rate − applied rate) × weight, WT dockets</div></div>
+ </div>
+ <div class="notice">Audit interpretation: an OK result means a supplied threshold rule matched. It does not independently confirm commercial approval. Freight gap is only calculated where the required weight, rate and existing freight fields are available.</div>
+ <div class="panel"><h3>Latest Audit Summary</h3><div id="summaryText" class="muted small">No report processed yet.</div></div>
+</section>
+
+<section class="page" id="audit">
+ <h2>Audit Dockets</h2>
+ <div class="panel">
+  <div class="row">
+   <input id="search" type="text" placeholder="Search CN / docket / party / branch / route...">
+   <select id="bucketFilter"><option value="ALL">All Status</option><option>CRITICAL</option><option>WARNING</option><option>REVIEW</option><option>OK</option><option value="SEVERE">SEVERE LOW RATE</option><option value="WRONG">WRONG FREIGHT (PKT)</option><option value="ERROR">HAS ERROR</option></select>
+   <select id="modeFilter"><option value="ALL">All Modes</option><option>SURFACE</option><option>EXPRESS</option><option>AIR</option><option>TRAIN</option><option>SPEED TRUCKING</option></select>
+   <select id="branchFilter"><option value="ALL">All Branches</option></select>
+   <button class="secondary" onclick="exportExcel(lastView)">Export filtered ↓</button>
+  </div>
+  <p class="small muted" id="resultCount">0 records</p>
+  <div class="tablewrap"><table><thead><tr>
+   <th data-sort="cn">CN / Docket</th><th data-sort="party">Party</th><th data-sort="route">Route</th><th data-sort="mode">Mode</th><th data-sort="unit">Unit</th><th data-sort="rate">Rate</th><th data-sort="right">Right Rate</th><th data-sort="rule">Audit Rule</th><th data-sort="bucket">Status</th><th data-sort="gap">Gap ₹</th><th data-sort="error">Error</th>
+  </tr></thead><tbody id="auditRows"></tbody></table></div>
+ </div>
+ <div class="panel" id="detailPanel"><h3>Docket Detail</h3><p class="muted small">Click any docket row to view the audit breakdown.</p></div>
+</section>
+
+<section class="page" id="analytics">
+ <h2>Operational Analytics</h2>
+ <div class="two">
+  <div class="panel"><h3>Branch-wise Audit Volume</h3><div id="branchChart"></div></div>
+  <div class="panel"><h3>Party-wise Audit Volume</h3><div id="partyChart"></div></div>
+  <div class="panel"><h3>Mode-wise Audit Volume</h3><div id="modeChart"></div></div>
+  <div class="panel"><h3>Route-wise Audit Volume</h3><div id="routeChart"></div></div>
+  <div class="panel"><h3>Branch-wise Freight Gap (top 10)</h3><div id="branchGap"></div></div>
+  <div class="panel"><h3>Party-wise Freight Gap (top 10)</h3><div id="partyGap"></div></div>
+  <div class="panel"><h3>Branch-wise Rate Card Shortfall (est., top 10)</h3><div id="branchLeak"></div></div>
+  <div class="panel"><h3>Party-wise Rate Card Shortfall (est., top 10)</h3><div id="partyLeak"></div></div>
+  <div class="panel"><h3>Error Types (dockets)</h3><div id="errChart"></div></div>
+ </div>
+</section>
+
+<section class="page" id="rates">
+ <h2>Rate Card & Audit Rules</h2>
+ <div class="panel">
+  <h3>Rate Card Sheets Detected</h3>
+  <div id="rateInfo" class="muted small">No rate card uploaded.</div>
+  <p class="small muted">Expected sheet names: RATE_MATRIX (Surface/Express), AIR, TRAIN SPEED TRUCKING. Zone matrix should contain origin zones in the first column and destination zones in the header row.</p>
+ </div>
+ <div class="panel"><h3>Configurable Audit Thresholds</h3>
+  <div class="two">
+   <label class="rule">Surface / Express WT – Verified 0<br><input id="rRTL" type="number" value="10" step=".01"> <span class="small muted">Rate must be greater than Right Rate minus this value.</span></label>
+   <label class="rule">Surface / Express WT – Verified N<br><input id="rNPTP" type="number" value="8" step=".01"> <span class="small muted">Rate must be greater than Right Rate minus this value.</span></label>
+   <label class="rule">AIR WT minimum threshold<br><input id="rAIR" type="number" value="70" step=".01"> <span class="small muted">Rate &gt; this value → OK. Rate below this value → CRITICAL.</span></label>
+   <label class="rule">Surface / Express PKT threshold<br><input id="rPKT" type="number" value="90" step=".01"> <span class="small muted">Rate must be greater than this value.</span></label>
+   <label class="rule">Train / Speed Trucking WT threshold<br><input id="rTRAIN" type="number" value="35" step=".01"> <span class="small muted">Rate &gt; this value → OK. Rate below this value → CRITICAL (Train and Speed Trucking same).</span></label>
+   <label class="rule">Surface WT minimum rate (₹)<br><input id="rSURF" type="number" value="5" step=".01"> <span class="small muted">Surface WT rate below this value → CRITICAL.</span></label>
+   <label class="rule">Express WT minimum rate (₹)<br><input id="rEXP" type="number" value="25" step=".01"> <span class="small muted">Express WT rate below this value → CRITICAL.</span></label>
+   <label class="rule">Severe low rate limit (₹)<br><input id="rLOW" type="number" value="3" step=".01"> <span class="small muted">CN_RATE_PER_KG at or below this value (0, 1, 2, 3) → CRITICAL, top of table, bold. Any unit.</span></label>
+   <label class="rule"><input id="rPKTW" type="checkbox" checked style="width:auto"> PKT wrong freight check<br><span class="small muted">Packet freight = CN_PKG × CN_RATE_PER_KG. If it is below Charged Weight × ₹/kg benchmark → CRITICAL (Wrong Freight).</span></label>
+   <label class="rule">PKT benchmark ₹/kg (0 = mode minimum)<br><input id="rPKTB" type="number" value="0" step=".01"> <span class="small muted">0 uses Surface / Express / AIR / Train minimum rate above.</span></label>
+   <label class="rule"><input id="rAUTOZ" type="checkbox" checked style="width:auto"> Auto zone fallback<br><span class="small muted">Branch Master me exact code / name na mile to station-name match, similar name aur state-wise majority zone se zone nikalta hai. Approximate zone Error column me note hota hai.</span></label>
+   <label class="rule" style="grid-column:1/-1">Zone alias map (Master zone = Rate card zone, ek line me ek)<br><textarea id="zoneAlias" rows="3" style="width:100%;font-family:inherit">EAST-I = EAST</textarea><span class="small muted">Master ke zone naam rate card me alag likhe hon to yahan map karo. Example: EAST-I = EAST. Save Rules dabana mat bhoolna.</span></label>
+   <label class="rule" style="grid-column:1/-1">Branch zone override (branch code ya naam = zone, ek line me ek)<br><textarea id="branchOverride" rows="3" style="width:100%;font-family:inherit" placeholder="SALKIA BC = EAST-I&#10;5208 = WEST-I"></textarea><span class="small muted">Jo branch Master me nahi hai uska zone yahan likho. Ye sabse pehle lagta hai. Export ke "Unmatched Branches" sheet me aisi branches ki list milti hai.</span></label>
+   <label class="rule">Freight gap tolerance (₹)<br><input id="rTOL" type="number" value="0.01" step=".01"> <span class="small muted">Gap is CRITICAL only above this value.</span></label>
+   <label class="rule"><input id="rOVER" type="checkbox" style="width:auto"> Flag over-billing (negative gap) as WARNING<br><span class="small muted">Existing freight higher than calculated freight beyond tolerance.</span></label>
+   <label class="rule"><input id="rDEDUP" type="checkbox" checked style="width:auto"> Duplicate CN lines ko ek docket maano<br><span class="small muted">Ek CN ki multiple item-lines hoti hain; pehli line rakhi jaati hai taaki count aur gap double na ho.</span></label>
+   <label class="rule"><input id="rBLANK" type="checkbox" checked style="width:auto"> Blank Verified flag ko '0' maano<br><span class="small muted">ERP export me VERIFIED_FLG blank bhi aata hai. Band karoge to blank rows par Verified-0 rule nahi lagega.</span></label>
+  </div>
+  <button class="primary" onclick="saveRules()">Save Audit Rules</button>
+ </div>
+ <div class="panel"><h3>Active Rule Logic</h3>
+  <div class="rule">1. Surface / Express + WT + Verified 0 + Rate &gt; Right Rate − <span id="lg1">10</span> → <b>OK, RTL</b></div>
+  <div class="rule">2. Surface / Express + WT + Verified N + Rate &gt; Right Rate − <span id="lg2">8</span> → <b>OK, NPTP</b></div>
+  <div class="rule">3. AIR + WT + Rate &gt; ₹<span id="lg3">70</span> → <b>OK, AIR</b></div>
+  <div class="rule">4. Surface / Express + PKT + Rate &gt; ₹<span id="lg4">90</span> → <b>OK, PKT</b></div>
+  <div class="rule">5. Speed Trucking / Train + WT + Rate &gt; ₹<span id="lg5">35</span> → <b>OK, T, SPD</b></div>
+  <div class="rule">6. WT docket with Rate below minimum (Surface ₹<span id="lg6">5</span>, Express ₹<span id="lg7">25</span>, AIR ₹<span id="lg8">70</span>, Train / Speed Trucking ₹<span id="lg9">35</span>) → <b>CRITICAL</b> (overrides OK rules)</div>
+  <div class="rule">7. CN_RATE_PER_KG ≤ ₹<span id="lg10">3</span> (any unit) → <b>CRITICAL</b>, shown at top in bold</div>
+  <div class="rule">8. PKT: (CN_PKG × Rate) ÷ Charged Weight below benchmark (<span id="lg11">mode minimum</span> per kg) → <b>CRITICAL – Wrong Freight</b></div>
+  <p class="small muted">Threshold values can be changed above. These rules are based on your supplied audit instructions.</p>
+ </div>
+</section>
+
+<section class="page" id="history">
+ <h2>Audit History & Daily Comparison</h2>
+ <div class="panel">
+  <div class="row"><div><b>Saved Audit Snapshots</b><p class="small muted">Snapshots are stored in this browser on this device.</p></div><div class="row" style="flex:0 0 auto"><button class="secondary" onclick="renderHistory()">Refresh History</button><button class="danger" onclick="clearHistory()">Clear All</button></div></div>
+  <div class="tablewrap"><table><thead><tr><th>Date / Time</th><th>File</th><th>Bookings</th><th>Critical</th><th>Warnings</th><th>Review</th><th>OK</th><th>Freight Gap</th><th>Action</th></tr></thead><tbody id="historyRows"></tbody></table></div>
+ </div>
+ <div class="panel"><h3>Daily Comparison</h3><div id="compareResult" class="muted small">Save at least two audit snapshots to compare them.</div></div>
+</section>
+</main>
+<footer>NEXUS FREIGHT AUDIT AI • Local browser application • Verify rate-card mapping before commercial decisions</footer>
+<div id="cnPop"></div>
+<div id="cnSubBox" onclick="if(event.target===this)this.style.display='none'"><div id="cnSubIn"><div class="pkh" style="display:flex;justify-content:space-between"><span id="cnSubT"></span><span class="cnx" onclick="$('cnSubBox').style.display='none'">✕</span></div><div class="pkb" id="cnSubB"></div></div></div>
+
+<div id="cnFullBox" onclick="if(event.target===this)cnCloseFull()"><div id="cnFullIn">
+ <div class="cnh" style="position:sticky;top:0;z-index:2;border-radius:14px 14px 0 0"><b id="cnFullTitle"></b><span><button class="secondary" onclick="cnCopy()">Copy CN</button> <button class="secondary" onclick="cnRefresh()">↻ Refresh</button> <span class="cnx" onclick="cnCloseFull()">✕</span></span></div>
+ <div id="cnFullBody" style="padding:16px"></div>
+</div></div>
+
+
+<script>
+const $=id=>document.getElementById(id);
+let rawRows=[],audits=[],headers=[],rateMaps={surface:new Map(),air:new Map(),train:new Map()},rateSheetNames=[],masterRows=[];
+let currentBucket='ALL',lastFileName='';
+let colMap={},masterIdx=null,lastView=[],sortKey='',sortDir=1;
+const aliases={
+ cn:['CN_CN_NO','CN_NO','CN NO','CN NUMBER','DOCKET NO','DOCKET','CN','CN_NO.','CONSIGNMENT NO'],
+ party:['CUSTOMER_CUSTOMER_NAME','CUSTOMER NAME','PARTY NAME','BILLING PARTY','CUSTOMER'],
+ branch:['FROM_NAME','SOURCE BRANCH','BOOKING BRANCH','SOURCE_BRANCH','BRANCH NAME','BRANCH'],
+ source:['CN_BRANCH_CODE','SOURCE CODE','SOURCE_CODE','ORIGIN CODE','FROM CODE'],
+ dest:['DESTINATION CODE','DESTINATION_CODE','TO CODE'],
+ destName:['TO_NAME','DESTINATION BRANCH','DESTINATION_BRANCH','DESTINATION NAME','TO BRANCH'],
+ originZone:['SOURCE ZONE','FROM ZONE','ORIGIN ZONE','RT ZONE','SOURCE RT ZONE'],
+ destZone:['DESTINATION ZONE','TO ZONE','DEST ZONE'],
+ mode:['TMODE','MODE','SERVICE MODE','TRANSIT MODE','TRANSPORT MODE','FREIGHT MODE'],
+ unit:['CN_RATE_UNIT','RATE UNIT','UNIT','WT/PKT','BASIS','CHARGE BASIS'],
+ verified:['VERIFIED_FLG','VERIFIED','VERIFIED FLAG','VERIFICATION','VERIFIED STATUS'],
+ rate:['CN_RATE_PER_KG','RATE','FREIGHT RATE','RATE PER UNIT','PER UNIT RATE','FREIGHT PER KG'],
+ weight:['T_WGT','BILLABLE WEIGHT','CHARGEABLE WEIGHT','WEIGHT','CHARGED WEIGHT','GROSS WEIGHT','NET WEIGHT'],
+ packets:['T_PKG_NO','PACKAGE','PACKAGES','PKT','NO OF PACKAGES','TOTAL PACKAGES'],
+ freight:['CN_RATE_PER_KG_A','CN_TOTAL','CN TOTAL','TOTAL FREIGHT','FREIGHT AMOUNT','CN TOTAL TOTAL','BILL AMOUNT'],
+ actWt:['ACTUAL_WEIGHT','ACTUAL WEIGHT'],
+ pkgLine:['CN_PKG'],
+ chgWt:['CHARGED_WEIGHT','CHARGED WEIGHT','CHARGEABLE WEIGHT'],
+ date:['CN_CN_DATE','CN DATE','BOOKING DATE','DATE']
+};
+function norm(v){return String(v??'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'')}
+function num(v){if(v===null||v===undefined||v==='')return null;let n=Number(String(v).replace(/[₹,\s]/g,''));return Number.isFinite(n)?n:null}
+function pick(row,key){
+ if(!colMap[key]){let ks=Object.keys(row),cols=[];for(let k of aliases[key]||[]){let t=norm(k),f=ks.find(x=>norm(x)===t);if(f!==undefined&&!cols.includes(f))cols.push(f)}colMap[key]=cols}
+ for(let c of colMap[key]){let v=row[c];if(v!==undefined&&v!==''&&v!==null)return v}return null}
+function cleanMode(v){let s=norm(v);if(s.includes('AIR'))return'AIR';if(s.includes('SPEED')||s.includes('TRUCK'))return'SPEED TRUCKING';if(s.includes('TRAIN')||s.includes('RAIL'))return'TRAIN';if(s.includes('EXPRESS'))return'EXPRESS';if(s.includes('SURFACE'))return'SURFACE';return String(v||'UNKNOWN').toUpperCase()}
+function cleanUnit(v){let s=norm(v);if(s.includes('PKT')||s.includes('PACK'))return'PKT';if(s.includes('WT')||s.includes('WEIGHT')||s.includes('KG'))return'WT';if(s.includes('FIX'))return'FIX';return String(v||'').toUpperCase()}
+function readFile(file){return new Promise((resolve,reject)=>{let r=new FileReader();r.onload=e=>{try{let wb=XLSX.read(e.target.result,{type:'array'});resolve(wb)}catch(err){reject(err)}};r.onerror=reject;r.readAsArrayBuffer(file)})}
+function normVer(v){let s=String(v??'').trim().toUpperCase();if(s!==''&&!isNaN(Number(s)))s=String(Number(s));return s}
+function smartRows(wb,name){
+ let ws=wb.Sheets[name];if(!ws)return[];
+ let aoa=XLSX.utils.sheet_to_json(ws,{header:1,defval:null,raw:true});
+ let keys=new Set(Object.values(aliases).flat().map(norm)),bi=0,bs=-1;
+ for(let i=0;i<Math.min(aoa.length,30);i++){let sc=(aoa[i]||[]).filter(x=>keys.has(norm(x))).length;if(sc>bs){bs=sc;bi=i}}
+ if(bi===0||bs<2)return sheetRows(wb,name);
+ let h=(aoa[bi]||[]).map((x,j)=>x===null||x===''?'COL_'+(j+1):String(x).trim()),out=[];
+ for(let r=bi+1;r<aoa.length;r++){let row=aoa[r];if(!row||!row.some(x=>x!==null&&x!==''))continue;let o={};h.forEach((k,j)=>{o[k]=row[j]??null});out.push(o)}
+ return out;
+}
+
+const prio=a=>a.severe?0:(a.bucket==='CRITICAL'?1:2);
+function sortRows(rows){
+ if(!sortKey)return [...rows].sort((x,y)=>prio(x)-prio(y));const k=sortKey,e=v=>v===null||v===undefined||v==='';
+ return [...rows].sort((x,y)=>{let a=x[k],b=y[k];if(e(a)&&e(b))return 0;if(e(a))return 1;if(e(b))return -1;
+  return (typeof a==='number'&&typeof b==='number'?a-b:String(a).localeCompare(String(b)))*sortDir});
+}
+function fillBranches(){
+ let cur=$('branchFilter').value,bs=[...new Set(audits.map(a=>a.branch))].sort();
+ $('branchFilter').innerHTML='<option value="ALL">All Branches</option>'+bs.map(b=>`<option>${esc(b)}</option>`).join('');
+ $('branchFilter').value=bs.includes(cur)?cur:'ALL';
+}
+const RULE_IDS={rtl:'rRTL',nptp:'rNPTP',air:'rAIR',pkt:'rPKT',train:'rTRAIN',tol:'rTOL',surf:'rSURF',exp:'rEXP',low:'rLOW',pktb:'rPKTB'},CHK_IDS={over:'rOVER',blank:'rBLANK',dedup:'rDEDUP',pktw:'rPKTW',autoz:'rAUTOZ'};
+function updateRuleLogic(){[['rRTL','lg1'],['rNPTP','lg2'],['rAIR','lg3'],['rPKT','lg4'],['rTRAIN','lg5'],['rSURF','lg6'],['rEXP','lg7'],['rAIR','lg8'],['rTRAIN','lg9'],['rLOW','lg10']].forEach(([i,l])=>{$(l).textContent=$(i).value});let pb=num($('rPKTB').value);$('lg11').textContent=pb>0?'₹'+pb:'mode minimum'}
+function getHist(){try{return JSON.parse(localStorage.getItem('nexusHistory')||'[]')}catch(e){return[]}}
+function setHist(l){while(l.length){try{localStorage.setItem('nexusHistory',JSON.stringify(l));return true}catch(e){l.pop()}}return false}
+function clearHistory(){if(!confirm('Saare saved snapshots delete kar du?'))return;try{localStorage.removeItem('nexusHistory')}catch(e){}renderHistory();$('compareResult').textContent='Save at least two audit snapshots to compare them.'}
+function deleteSnapshot(i){let l=getHist();l.splice(i,1);try{localStorage.setItem('nexusHistory',JSON.stringify(l))}catch(e){}renderHistory()}
+function sheetRows(wb,name){let ws=wb.Sheets[name];return ws?XLSX.utils.sheet_to_json(ws,{defval:null,raw:true}):[]}
+$('bookingFile').addEventListener('change',async e=>{
+ let f=e.target.files[0];if(!f)return;e.target.value='';
+ try{let wb=await readFile(f);let best=wb.SheetNames.map(n=>({n,rows:smartRows(wb,n)})).sort((a,b)=>b.rows.length-a.rows.length)[0];
+ rawRows=best?.rows||[];colMap={};lastFileName=f.name;headers=Object.keys(rawRows[0]||{});
+ $('status').textContent=`Loaded ${rawRows.length.toLocaleString()} rows from ${best?.n||'workbook'}.`;
+ $('summaryText').textContent=`File: ${f.name} • Sheet: ${best?.n||'-'} • Rows: ${rawRows.length.toLocaleString()}. Click RUN FREIGHT AUDIT.`;
+ }catch(err){alert('Booking file read nahi ho payi: '+err.message)}
+});
+$('rateFile').addEventListener('change',async e=>{
+ let f=e.target.files[0];if(!f)return;e.target.value='';
+ try{let wb=await readFile(f);rateSheetNames=wb.SheetNames;rateMaps={surface:new Map(),air:new Map(),train:new Map()};rateZoneSets=null;
+ for(let name of wb.SheetNames){let n=norm(name),type=n.includes('AIR')?'air':(n.includes('TRAIN')||n.includes('SPEED')?'train':'surface');let known=n.includes('AIR')||n.includes('TRAIN')||n.includes('SPEED')||n.includes('MATRIX')||n.includes('SURFACE')||n.includes('EXPRESS');let m=parseMatrix(wb.Sheets[name]);if(m.size)for(let [k,v] of m){if(known||!rateMaps[type].has(k))rateMaps[type].set(k,v)}}
+ $('rateStatus').textContent='Uploaded';$('rateSheets').textContent=rateSheetNames.join(' • ');
+ $('rateInfo').textContent=rateSheetNames.map(n=>n+' ('+sheetRows(wb,n).length+' rows)').join(' | ')+' • Parsed rates: '+Object.values(rateMaps).reduce((a,m)=>a+m.size,0);
+ $('status').textContent='Rate card loaded: '+f.name;
+ let rsaved=saveStore('nexusRate',{name:f.name,date:new Date().toLocaleString(),surface:[...rateMaps.surface],air:[...rateMaps.air],train:[...rateMaps.train],sheets:rateSheetNames,info:$('rateInfo').textContent});
+ boxInfo('rateBoxInfo',f.name+' • '+Object.values(rateMaps).reduce((a,m)=>a+m.size,0)+' rates'+(rsaved?' • saved in browser':' • (browser storage blocked)'),true);autoRerun();
+ }catch(err){alert('Rate card read error: '+err.message)}
+});
+$('masterFile').addEventListener('change',async e=>{
+ let f=e.target.files[0];if(!f)return;e.target.value='';
+ try{let wb=await readFile(f);masterRows=wb.SheetNames.flatMap(n=>sheetRows(wb,n));masterIdx=null;zoneCache.clear();MST=buildMaster(wb);REFS_M=null;
+  if(MST){let saved=saveStore('nexusMaster',{name:f.name,date:new Date().toLocaleString(),recs:MST.recs});boxInfo('masterInfo',`${f.name} • ${MST.count.toLocaleString()} branches • ${MST.zones.length} zones`+(saved?' • saved in browser':' • (browser storage blocked, next time dobara upload karna padega)'),true);autoRerun()}
+  $('status').textContent=MST?`Branch Master loaded: ${MST.count.toLocaleString()} branches • zones: ${MST.zones.join(', ')}`:'Master file padhi, par BRANCH CODE / BRANCH NAME aur ZONE columns nahi mile.'}catch(err){alert(err.message)}
+});
+function parseMatrix(ws){
+ let aoa=XLSX.utils.sheet_to_json(ws,{header:1,defval:null,raw:true});let best=null;
+ for(let i=0;i<Math.min(aoa.length,30);i++){
+  let row=aoa[i]||[],filled=row.filter(x=>x!==null&&x!=='').length;
+  if(filled>=4){let score=row.filter(x=>/NORTH|SOUTH|EAST|WEST|CENTRAL|ZONE|N[1-9]|S[1-9]|E[1-9]|W[1-9]/i.test(String(x||''))).length;if(score>0&&(!best||score>best.score))best={i,score,filled}}
+ }
+ if(!best)return new Map();
+ let head=aoa[best.i]||[],map=new Map();
+ for(let r=best.i+1;r<aoa.length;r++){
+  let row=aoa[r]||[],origin=norm(row[0]);if(!origin)continue;
+  for(let c=1;c<head.length;c++){let dest=norm(head[c]),v=num(row[c]);if(dest&&v!==null)map.set(origin+'|'+dest,v)}
+ }
+ return map;
+}
+
+let MST=null,branchOverrideMap=new Map(),zoneCache=new Map(),zoneAliasMap=new Map(),rateZoneSets=null,AUTOZ=true;
+const NOISE=new Set(['HUB','BC','PDA','RP','BA','RETAIL','DELIVERY','DEPOT','BRANCH','TRANSSHIPMENT','TRANSHIPMENT','TRANSIT','OFFICE']);
+function bigrams(t){let b=new Set();for(let i=0;i<t.length-1;i++)b.add(t.slice(i,i+2));return b}
+function dice(a,b){if(!a.size||!b.size)return 0;let n=0;for(const x of a)if(b.has(x))n++;return 2*n/(a.size+b.size)}
+function tokensOf(t){return String(t||'').toUpperCase().replace(/&/g,' AND ').split(/[^A-Z0-9]+/).filter(x=>x&&!NOISE.has(x)&&!/^\d+$/.test(x))}
+function stationOf(t){return tokensOf(t).join('')}
+function matchState(k){
+ if(!MST||!k)return null;if(MST.stateKeys.has(k))return k;if(k.length<5)return null;
+ let best=null,bs=0,kb=bigrams(k);for(const [sk,b] of MST.stateBg){let d=dice(kb,b);if(d>bs){bs=d;best=sk}}return bs>=0.8?best:null;
+}
+function splitName(name){
+ let u=String(name||'').toUpperCase().replace(/&/g,' AND '),parts=u.split('-').map(x=>x.trim()).filter(Boolean),state=null;
+ if(parts.length>1){state=matchState(norm(parts[parts.length-1]));if(state)parts.pop()}
+ let full=parts.join(' ');
+ if(!state){let sn=norm(full);for(const sk of MST.stateKeys.keys()){if(sn.length>sk.length+2&&(sn.endsWith(sk)||sn.startsWith(sk))){state=sk;full=sn.endsWith(sk)?sn.slice(0,-sk.length):sn.slice(sk.length);break}}}
+ return{station:stationOf(full),state,first:(tokensOf(full)[0]||'')};
+}
+function saveStore(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
+function loadStore(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}}
+function boxInfo(id,text,ok){let el=$(id);el.textContent=text;el.style.color=ok?'#168653':'#d92d45'}
+function autoRerun(){if(rawRows.length)setTimeout(runAudit,30)}
+function buildMaster(wb){
+ let best=null;
+ for(const n of wb.SheetNames){
+  let rows=sheetRows(wb,n);if(!rows.length)continue;let ks=Object.keys(rows[0]),zK=ks.find(k=>/ZONE/i.test(k));if(!zK)continue;
+  let cK=ks.find(k=>/BRANCH.*CODE/i.test(k))||ks.find(k=>/CODE/i.test(k)),nK=ks.find(k=>/BRANCH.*NAME/i.test(k))||ks.find(k=>/NAME/i.test(k)&&!/STATE|ZONE/i.test(k)),sK=ks.find(k=>/STATE/i.test(k));
+  if((cK||nK)&&(!best||rows.length>best.rows.length))best={rows,zK,cK,nK,sK};
+ }
+ if(!best)return null;
+ const cl=v=>String(v??'').trim();
+ return buildMasterFrom(best.rows.map(r=>({code:norm(r[best.cK]),name:cl(r[best.nK]),state:cl(r[best.sK]),zone:cl(r[best.zK])})).filter(r=>r.zone));
+}
+function buildMasterFrom(recs){
+ const M={byCode:new Map(),byName:new Map(),byStation:new Map(),stateZone:new Map(),stateKeys:new Map(),stateBg:new Map(),zones:[],count:0,stationBg:[],nameState:new Map(),stateCounts:new Map()};
+ recs.forEach(r=>{let sk=norm(r.state);if(sk&&!M.stateKeys.has(sk)){M.stateKeys.set(sk,r.state);M.stateBg.set(sk,bigrams(sk))}});
+ MST=M;
+ let nameCnt=new Map(),stCnt=new Map(),zset=new Set(),bump=(m,k,z)=>{let c=m.get(k);if(!c){c={};m.set(k,c)}c[z]=(c[z]||0)+1};
+ recs.forEach(r=>{zset.add(r.zone);let sp=splitName(r.name),stK=norm(r.state)||sp.state||'';if(r.code)M.byCode.set(r.code,{zone:r.zone,state:stK});let nk=norm(r.name);if(nk){bump(nameCnt,nk,r.zone);if(!M.nameState.has(nk))M.nameState.set(nk,stK)}
+  if(sp.station){let l=M.byStation.get(sp.station);if(!l){l=[];M.byStation.set(sp.station,l)}l.push({zone:r.zone,state:stK})}
+  if(stK)bump(stCnt,stK,r.zone)});
+ const top=c=>{let e=Object.entries(c).sort((a,b)=>b[1]-a[1]),t=e.reduce((x,y)=>x+y[1],0);return{zone:e[0][0],share:e[0][1]/t}};
+ nameCnt.forEach((c,k)=>M.byName.set(k,{zone:top(c).zone,state:M.nameState.get(k)||''}));M.stateCounts=stCnt;
+ M.zones=[...zset];M.count=recs.length;M.stationBg=[...M.byStation.keys()].map(k=>[k,bigrams(k)]);
+ M.recs=recs;
+ return M;
+}
+function lookupZone(ck,nk,name,code){
+ let z;
+ let rec;if(ck&&(rec=MST.byCode.get(ck)))return{zone:rec.zone,state:rec.state,src:'Master: branch code'};
+ if(nk&&(rec=MST.byName.get(nk)))return{zone:rec.zone,state:rec.state,src:'Master: branch name'};
+ let why=`branch ${name?'"'+name+'"':''}${code?' (code '+code+')':''} not found in Branch Master`;
+ if(!AUTOZ||!nk)return{zone:null,src:'',why};
+ let sp=splitName(name);
+ const choose=list0=>{let list=okz(list0);if(!list||!list.length)return null;let f=sp.state?list.filter(x=>x.state===sp.state):[],use=f.length?f:list,c={};use.forEach(x=>c[x.zone]=(c[x.zone]||0)+1);let e=Object.entries(c).sort((a,b)=>b[1]-a[1]);return e[0][1]/use.length>=0.7?e[0][0]:null};
+ let rf=refMap().get(sp.station);
+ if(rf){
+  if(rf[0]==='@'){let sk=norm(rf.slice(1)),b=stateBest(sk);if(b&&b.n>=3&&b.share>=0.6)return{zone:b.zone,state:sk,src:`Auto (approx): state ${rf.slice(1)} (built-in reference) → ${b.zone} (${Math.round(b.share*100)}%)`}}
+  else{let rk=stationOf(rf),rl=[];for(const [k,l] of MST.byStation)if(k===rk||k.startsWith(rk))rl.push(...l);let h=zoneShare(rl,0.5);if(h)return{zone:h[0],src:`Auto (approx): built-in reference city "${rf}" → ${h[0]} (${h[1]}% of ${h[2]} branches)`}}
+ }
+ if(sp.station.length>=3){
+  z=choose(MST.byStation.get(sp.station));if(z)return{zone:z,src:`Auto: station match "${sp.station}"`};
+  if(sp.station.length>=5){let bg=bigrams(sp.station),bk=null,bs=0;for(const [k,b] of MST.stationBg){let d=dice(bg,b);if(d>bs){bs=d;bk=k}}
+   if(bs>=0.88){z=choose(MST.byStation.get(bk));if(z)return{zone:z,src:`Auto: similar name "${bk}" (${Math.round(bs*100)}%)`}}}
+ }
+ const share=zoneShare;
+ let ex=MST.byStation.get(sp.station),sh=share(ex,0.5);
+ if(sh)return{zone:sh[0],src:`Auto (approx): station "${sp.station}" → ${sh[0]} (${sh[1]}% of ${sh[2]} branches)`};
+ if(sp.first.length>=4){let all=[];for(const [k,l] of MST.byStation)if(k.startsWith(sp.first))all.push(...l);sh=share(all,0.7);
+  if(sh)return{zone:sh[0],src:`Auto (approx): city "${sp.first}" → ${sh[0]} (${sh[1]}% of ${sh[2]} branches)`}}
+ if(!sp.state&&ex&&ex.length){let sc={};ex.forEach(x=>{if(x.state)sc[x.state]=(sc[x.state]||0)+1});let e=Object.entries(sc).sort((a,b)=>b[1]-a[1]);if(e.length)sp.state=e[0][0]}
+ if(sp.state&&MST.stateCounts.has(sp.state)){
+  let t=stateBest(sp.state)||{zone:'?',share:0,n:0},sn=MST.stateKeys.get(sp.state),pc=Math.round(t.share*100);
+  if(t.share>=0.6&&t.n>=3)return{zone:t.zone,state:sp.state,src:`Auto (approx): state ${sn} → ${t.zone} (${pc}%)`};
+  return{zone:null,src:'',why:`${why}; state ${sn} spans several zones (top zone ${t.zone} only ${pc}%), zone cannot be inferred`};
+ }
+ return{zone:null,src:'',why:why+'; state could not be detected from the branch name'};
+}
+function rateReady(){return rateMaps.surface.size>0}
+function okz(l){if(!l||!rateReady())return l;let f=l.filter(x=>rcKey('surface',x.zone));return f.length?f:l}
+function zoneShare(list0,min){let list=okz(list0);if(!list||!list.length)return null;let c={};list.forEach(x=>c[x.zone]=(c[x.zone]||0)+1);let e=Object.entries(c).sort((a,b)=>b[1]-a[1]);return e[0][1]/list.length>=min?[e[0][0],Math.round(e[0][1]/list.length*100),list.length]:null}
+function stateBest(sk){let c=MST.stateCounts.get(sk);if(!c)return null;let e=Object.entries(c).filter(([z])=>!rateReady()||rcKey('surface',z)).sort((a,b)=>b[1]-a[1]);if(!e.length)return null;let t=e.reduce((x,y)=>x+y[1],0);return{zone:e[0][0],share:e[0][1]/t,n:t}}
+function fixZone(r){
+ if(!r.zone||!r.state||!AUTOZ||!rateReady()||rcKey('surface',r.zone))return r;
+ let b=stateBest(r.state);if(!b||b.n<3||b.share<0.6)return r;
+ return{zone:b.zone,state:r.state,src:`Auto (approx): zone "${r.zone}" is not in the rate card → state ${MST.stateKeys.get(r.state)||r.state} majority ${b.zone} (${Math.round(b.share*100)}%)`};
+}
+const RAW_REFS={'SALKIA':'HOWRAH','BALTIKURI':'HOWRAH','BELIYAGHATA':'KOLKATA','M.G. ROAD KOLKATA':'KOLKATA','HIDE ROAD':'KOLKATA','AGARPARA ROAD':'KOLKATA','BADA BAZAR':'KOLKATA','PATHORIA GHAT KOLKATA':'KOLKATA','PANCHKULA':'CHANDIGARH','SHUDAMA NAGAR':'INDORE','INDORE LOHA MANDI':'INDORE','INDORE DEWAS NAKA':'INDORE','NEW UDHAV':'DELHI','NANGLI POONA':'DELHI','KAROL BAGH':'DELHI','GUMMIDIPOONDI':'CHENNAI','PARRYS':'CHENNAI','MAKALI':'BANGALORE','HING KI MANDI':'AGRA','JALESAR':'AGRA','NEW HATHRAS':'AGRA','KULAI':'MANGALORE','PANKI':'KANPUR','KANPUR DEHAT':'KANPUR','JAJMAU':'KANPUR','AURAIYA':'KANPUR','JAHANAGANJ':'KANPUR','AURAI -BADHOHI':'VARANASI','MAU U.P.':'VARANASI','AZAMGARH':'VARANASI','NEW JAMNAGAR':'JAMNAGAR','OM LOGISTICS SUPPLY CHAIN PVT. LTD-JAMNAGAR CITY':'JAMNAGAR','NARAYANGARH':'AMBALA','NEW AJMER':'AJMER','SIDHPUR':'@GUJARAT','MAHUVA':'@GUJARAT','UMBERGAON':'@GUJARAT','MALIYASAN':'@GUJARAT','BHAVNAGAR':'@GUJARAT','NEW SANTEJ':'AHMEDABAD','KUBADTHAL':'AHMEDABAD','SACHIN':'SURAT','BHESTAN':'SURAT','MEDCHAL':'HYDERABAD','NACHARAM':'HYDERABAD','NEC - SECUNDERABAD':'SECUNDERABAD','BAISHALI- MEERUT':'MEERUT','NEW LUDHIANA':'LUDHIANA','BARNALA':'@PUNJAB','KAPURTHALA':'@PUNJAB','DHAMTAL PATHANKOT':'@PUNJAB','MD ROAD JAIPUR':'JAIPUR','SHAHAPURA':'JAIPUR','DHOLPUR':'@RAJASTHAN','MAVDI':'RAJKOT','KHIRASARA':'RAJKOT','RAEBARLI':'LUCKNOW','SANDILA - HARDOI':'LUCKNOW','THOOTHUKUDI':'MADURAI','VIRUDHACHALAM':'@TAMIL NADU','AKOLA CITY':'AKOLA','BOISAR':'@MAHARASHTRA','SHIRDI':'@MAHARASHTRA','WAGHODIYA':'VADODARA','NEW NAGPUR- MIDC':'NAGPUR','ALAPPUZHA':'@KERALA','KALADY':'@KERALA','NEDUMKANDAM':'@KERALA','BETUL':'BHOPAL','HOSANGABAD':'BHOPAL','KOTDWAR':'@UTTARAKHAND','NEW KOSI KALAN':'MATHURA','SINGRAULI':'@MADHYA PRADESH','BHUBANESWAR AIRCEL-ORRISA':'@ODISHA','SHILLONG (MEGHALAYA)':'@MEGHALAYA'};
+let REFS_M=null;
+function refMap(){if(!REFS_M){REFS_M=new Map();for(const [k,v] of Object.entries(RAW_REFS)){let st=splitName(k).station;if(st)REFS_M.set(st,v)}}return REFS_M}
+function zoneInfo(row,key){
+ let v=pick(row,key);if(v)return{zone:String(v).trim(),src:'Booking file'};
+ let o=key==='originZone',code=o?pick(row,'source'):pick(row,'dest'),name=o?pick(row,'branch'):pick(row,'destName'),ck=norm(code),nk=norm(name);
+ let ov=(ck&&branchOverrideMap.get(ck))||(nk&&branchOverrideMap.get(nk));if(ov)return{zone:ov,src:'Manual override'};
+ if(!MST)return{zone:null,src:'',why:'Branch Master not uploaded'};
+ if(!ck&&!nk)return{zone:null,src:'',why:'booking row has no branch code / name'};
+ let k=ck+'|'+nk,r=zoneCache.get(k);if(!r){r=fixZone(lookupZone(ck,nk,name,code));zoneCache.set(k,r)}return r;
+}
+function parseAliases(){
+ const lines=id=>String($(id).value||'').split(/\n/).map(l=>l.split('=')).filter(p=>p.length===2);
+ zoneAliasMap=new Map();lines('zoneAlias').forEach(p=>{let a=norm(p[0]),b=norm(p[1]);if(a&&b)zoneAliasMap.set(a,b)});
+ branchOverrideMap=new Map();lines('branchOverride').forEach(p=>{let a=norm(p[0]),b=p[1].trim();if(a&&b)branchOverrideMap.set(a,b)});
+}
+function rtype(mode){return mode==='AIR'?'air':(mode==='TRAIN'||mode==='SPEED TRUCKING'?'train':'surface')}
+function rateZones(t){if(!rateZoneSets){rateZoneSets={};for(const x in rateMaps){let st=new Set();for(const k of rateMaps[x].keys()){let [o,d]=k.split('|');st.add(o);st.add(d)}rateZoneSets[x]=st}}return rateZoneSets[t]}
+function rcKey(t,z){if(!z)return null;let n=norm(z);n=zoneAliasMap.get(n)||n;return rateZones(t).has(n)?n:null}
+function getRightRate(mode,oz,dz){let t=rtype(mode),a=rcKey(t,oz),b=rcKey(t,dz);return a&&b?(rateMaps[t].get(a+'|'+b)??null):null}
+function rightWhy(mode,oi,di){
+ let t=rtype(mode);
+ if(!rateMaps[t].size)return['Rate card',`Rate card not loaded for ${mode} (no ${t==='surface'?'surface':t==='air'?'AIR':'TRAIN / SPEED TRUCKING'} sheet parsed)`];
+ if(!oi.zone)return['Zone not found','Origin zone not found: '+oi.why];
+ if(!di.zone)return['Zone not found','Destination zone not found: '+di.why];
+ if(!rcKey(t,oi.zone))return['Zone not in rate card',`Origin zone "${oi.zone}" is not in the rate card — add it in Zone Alias Map`];
+ if(!rcKey(t,di.zone))return['Zone not in rate card',`Destination zone "${di.zone}" is not in the rate card — add it in Zone Alias Map`];
+ return['Rate card',`Rate card has no rate for ${oi.zone} → ${di.zone} (${mode})`];
+}
+function noRuleWhy(mode,unit,verified,rate,right,T){
+ if((mode==='SURFACE'||mode==='EXPRESS')&&unit==='WT'){
+  if(verified!=='0'&&verified!=='N')return `Verified flag is "${verified||'blank'}" — surface / express rules apply only to 0 or N`;
+  let t=verified==='0'?T.rtl:T.nptp;return `Rate ${money(rate)} is not above Right Rate ${money(right)} − ${money(t)} (needs more than ${money(right-t)})`;
+ }
+ if(mode==='AIR'&&unit==='WT')return `AIR rate ${money(rate)} is not above ${money(T.air)}`;
+ if((mode==='SURFACE'||mode==='EXPRESS')&&unit==='PKT')return `PKT rate ${money(rate)} is not above ${money(T.pkt)}`;
+ if((mode==='TRAIN'||mode==='SPEED TRUCKING')&&unit==='WT')return `Train / Speed Trucking rate ${money(rate)} is not above ${money(T.train)}`;
+ return `No audit rule defined for ${mode} / ${unit}`;
+}
+function unmatchedBranches(){
+ let m={};audits.forEach(a=>{[['Origin',a.branch,a.source,a.originZone],['Destination',a.destName,a.destination,a.destZone]].forEach(([side,n,c,z])=>{
+  if(z||!(n||c))return;let k=side+'|'+(n||'')+'|'+(c||''),r=m[k]||(m[k]={Side:side,'Branch Name':n||'','Branch Code':c||'',Dockets:0,'Zone (fill this)':''});r.Dockets++})});
+ return Object.values(m).sort((x,y)=>y.Dockets-x.Dockets);
+}
+function errSummary(){let m={};audits.forEach(a=>{if(!a.error)return;let r=m[a.errKind]||(m[a.errKind]={'Error Type':a.errKind,Dockets:0,'Example Error':a.error});r.Dockets++});return Object.values(m).sort((x,y)=>y.Dockets-x.Dockets)}
+function explain(a){
+ if(a.severe)return `CN_RATE_PER_KG ${money(a.rate)} is at or below the severe limit ${money(a.lowLimit)}. Freight is almost certainly wrong — verify immediately.`;
+ if(a.wrong)return `PKT freight ${money(a.pktFreight)} (${a.pkgN} pkg × ${money(a.rate)}) is only ${money(a.perKg)} per kg on ${a.chgN} kg charged weight (benchmark ${money(a.benchKg)} per kg). Likely wrong freight.`;
+ if(a.below)return `Rate ${money(a.rate)} is below the minimum ${money(a.minRate)} for ${a.mode} (WT). Verify the booking rate immediately.`;
+ if(a.over)return 'Existing freight is higher than the calculated freight beyond tolerance (possible over-billing). Verify rate, weight and charges before billing.';
+ if(a.bucket==='REVIEW')return 'Required audit fields are missing or the applicable rate / zone could not be validated. Check source data and mapping.';
+ if(a.rule)return `Supplied audit rule matched: ${a.rule}. This is a rule match, not independent commercial approval.`;
+ if(a.bucket==='CRITICAL')return 'Potential freight variance or incomplete calculation needs immediate verification against booking documents and approved rate card.';
+ if(a.bucket==='WARNING')return 'No supplied OK threshold matched. Verify the applicable rate, mode, unit and approval before billing.';
+ return 'No exception identified by the configured checks. Normal operational verification still applies.';
+}
+function runAudit(){
+ if(!rawRows.length){alert('Pehle booking report upload karo.');return}
+ let T=(id,d)=>{let v=num($(id).value);return v===null?d:v};
+ let thresholds={rtl:T('rRTL',10),nptp:T('rNPTP',8),air:T('rAIR',70),pkt:T('rPKT',90),train:T('rTRAIN',35),tol:Math.abs(T('rTOL',0.01)),surf:T('rSURF',5),exp:T('rEXP',25),low:T('rLOW',3),pktb:T('rPKTB',0)};
+ let over=$('rOVER').checked,pktOn=$('rPKTW').checked,blank0=$('rBLANK').checked,rowsIn=rawRows,dupRemoved=0;masterIdx=null;AUTOZ=$('rAUTOZ').checked;parseAliases();rateZoneSets=null;zoneCache.clear();
+ let dedupOn=$('rDEDUP').checked;
+ if(dedupOn){let agg=new Map();rowsIn=[];
+  for(const r of rawRows){let c=pick(r,'cn');if(c===null){rowsIn.push(r);continue}
+   let k=String(c).trim(),h=agg.get(k),pk=num(pick(r,'pkgLine')),cw=num(pick(r,'chgWt')),aw=num(pick(r,'actWt'));
+   if(!h){r.__pkg=pk;r.__chg=cw;r.__act=aw;agg.set(k,r);rowsIn.push(r)}else{if(pk!==null)h.__pkg=(h.__pkg||0)+pk;if(cw!==null)h.__chg=(h.__chg||0)+cw;if(aw!==null)h.__act=(h.__act||0)+aw}}
+  dupRemoved=rawRows.length-rowsIn.length}
+ audits=rowsIn.map((row,i)=>{
+  let mode=cleanMode(pick(row,'mode')),unit=cleanUnit(pick(row,'unit')),verified=normVer(pick(row,'verified'));if(verified===''&&blank0)verified='0';
+  let rate=num(pick(row,'rate')),weight=num(pick(row,'weight')),packets=num(pick(row,'packets')),freight=num(pick(row,'freight'));
+  let oi=zoneInfo(row,'originZone'),di=zoneInfo(row,'destZone'),oz=oi.zone,dz=di.zone,right=getRightRate(mode,oz,dz);
+  let rule=null;
+  if((mode==='SURFACE'||mode==='EXPRESS')&&unit==='WT'&&verified==='0'&&rate!==null&&right!==null&&rate>right-thresholds.rtl)rule='OK, RTL';
+  else if((mode==='SURFACE'||mode==='EXPRESS')&&unit==='WT'&&verified==='N'&&rate!==null&&right!==null&&rate>right-thresholds.nptp)rule='OK, NPTP';
+  else if(mode==='AIR'&&unit==='WT'&&rate!==null&&rate>thresholds.air)rule='OK, AIR';
+  else if((mode==='SURFACE'||mode==='EXPRESS')&&unit==='PKT'&&rate!==null&&rate>thresholds.pkt)rule='OK, PKT';
+  else if((mode==='TRAIN'||mode==='SPEED TRUCKING')&&unit==='WT'&&rate!==null&&rate>thresholds.train)rule='OK, T, SPD';
+  let calc=unit==='WT'&&weight!==null&&rate!==null?weight*rate:(unit==='PKT'&&packets!==null&&rate!==null?packets*rate:null);
+  let gap=calc!==null&&freight!==null?calc-freight:null;
+  let missing=!pick(row,'cn')||!mode||mode==='UNKNOWN'||!unit||rate===null;
+  let modeMin=({SURFACE:thresholds.surf,EXPRESS:thresholds.exp,AIR:thresholds.air,TRAIN:thresholds.train,'SPEED TRUCKING':thresholds.train})[mode];
+  let minRate=unit==='WT'?modeMin:undefined,below=minRate!==undefined&&rate!==null&&rate<minRate;
+  let pkgN=dedupOn&&row.__pkg!==undefined?row.__pkg:num(pick(row,'pkgLine')),chgN=dedupOn&&row.__chg!==undefined?row.__chg:num(pick(row,'chgWt'));
+  if(pkgN===null)pkgN=packets;if(chgN===null)chgN=weight;
+  let actN=dedupOn&&row.__act!==undefined?row.__act:num(pick(row,'actWt'));
+  let severe=rate!==null&&rate<=thresholds.low,wrong=false,pktFreight=null,perKg=null,benchKg=null;
+  if(pktOn&&unit==='PKT'&&pkgN!==null&&rate!==null&&chgN!==null&&chgN>0){pktFreight=pkgN*rate;perKg=pktFreight/chgN;benchKg=thresholds.pktb>0?thresholds.pktb:modeMin;wrong=benchKg!==undefined&&perKg<benchKg}
+  if(below||severe||wrong)rule=null;
+  if((mode==='SURFACE'||mode==='EXPRESS')&&unit==='WT'&&verified==='0'&&right===null)missing=true;
+  if((mode==='SURFACE'||mode==='EXPRESS')&&unit==='WT'&&verified==='N'&&right===null)missing=true;
+  let ov=gap!==null&&over&&gap<-thresholds.tol;let bucket=(below||severe||wrong)?'CRITICAL':missing?'REVIEW':(gap!==null&&gap>thresholds.tol?'CRITICAL':(ov||!rule?'WARNING':'OK'));
+  let leak=unit==='WT'&&right!==null&&rate!==null&&weight!==null&&rate<right?(right-rate)*weight:null;
+  let needRight=(mode==='SURFACE'||mode==='EXPRESS')&&unit==='WT'&&(verified==='0'||verified==='N'),errs=[];
+  const E=(k,t)=>errs.push([k,t]);
+  if(!pick(row,'cn'))E('Missing data','CN number missing (CN_CN_NO is blank)');
+  if(!mode||mode==='UNKNOWN')E('Missing data',`Mode not recognised (${pick(row,'mode')?'"'+pick(row,'mode')+'"':'blank'})`);
+  if(!unit)E('Missing data','Rate unit missing (CN_RATE_UNIT is blank)');
+  if(rate===null){let q=unit==='PKT'?packets:(unit==='WT'?weight:null),hint=freight!==null&&q?` — billed freight ${money(freight)} ÷ ${q} ${unit==='PKT'?'pkg':'kg'} implies about ${money(freight/q)}`:'';E('Missing data','Rate missing (CN_RATE_PER_KG is blank)'+hint)}
+  if(severe)E('Severe low rate',`Rate ${money(rate)} is at or below the severe-low limit ${money(thresholds.low)}`);
+  if(below)E('Below minimum rate',`Rate ${money(rate)} is below the ${mode} minimum ${money(minRate)} (WT)`);
+  if(wrong)E('Wrong freight (PKT)',`${pkgN} pkg × ${money(rate)} = ${money(pktFreight)} packet freight for ${chgN} kg charged weight = ${money(perKg)}/kg (benchmark ${money(benchKg)}/kg)`);
+  if(!(below||severe||wrong)){
+   if(needRight&&right===null)errs.push(rightWhy(mode,oi,di));
+   else if(!missing&&gap!==null&&gap>thresholds.tol)E('Freight gap',`Calculated freight ${money(calc)} is higher than billed ${money(freight)} (short by ${money(gap)})`);
+   else if(ov)E('Over-billing',`Billed freight ${money(freight)} is higher than calculated ${money(calc)} by ${money(-gap)}`);
+   else if(!missing&&!rule)E('No rule matched',noRuleWhy(mode,unit,verified,rate,right,thresholds));
+  }
+  if(bucket!=='OK'){let ap=[oi.src,di.src].filter(x=>/approx|similar/.test(x||''));if(ap.length)E('Zone approximate','Zone auto-detected approximately ('+ap.join('; ')+')')}
+  let a={index:i,original:row,cn:pick(row,'cn')||'Row '+(i+2),party:pick(row,'party')||'Not available',branch:pick(row,'branch')||'Not available',source:pick(row,'source')||'',destination:pick(row,'dest')||'',destName:pick(row,'destName')||'',route:(pick(row,'branch')||pick(row,'source')||'?')+' → '+(pick(row,'destName')||pick(row,'dest')||'?'),mode,unit,verified,rate,right,weight,packets,freight,calc,gap,rule,bucket,originZone:oz,destZone:dz,leak,actN,originSrc:oi.src,destSrc:di.src,over:ov,below,minRate,severe,wrong,pktFreight,perKg,benchKg,chgN,pkgN,lowLimit:thresholds.low,flag:severe?'LOW RATE ≤ '+thresholds.low:(wrong?'WRONG FREIGHT (PKT)':(below?'BELOW MINIMUM':''))};
+  a.error=errs.map(x=>x[1]).join(' | ');a.errKind=errs.length?errs[0][0]:'No error';a.explanation=explain(a);return a;
+ });
+ currentBucket='ALL';$('bucketFilter').value='ALL';renderAll();
+ let noRate=audits.filter(a=>a.right===null&&a.bucket==='REVIEW'&&(a.mode==='SURFACE'||a.mode==='EXPRESS')&&a.unit==='WT'&&(a.verified==='0'||a.verified==='N')).length;
+ $('status').textContent=`Audit completed: ${audits.length.toLocaleString()} dockets checked`+(dupRemoved?` (${dupRemoved.toLocaleString()} duplicate CN lines merge kiye)`:'')+'.'+(noRate?` ⚠ ${noRate.toLocaleString()} dockets me Right Rate nahi mila — `+(!MST?'Branch Master upload nahi hai (box 3 me BRANCH_MASTER.xlsx dalo; ek baar dalne par browser yaad rakhega).':!rateReady()?'Rate card upload nahi hai.':'reason Error column me likha hai.'):'');
+ $('summaryText').textContent=`${lastFileName} • ${audits.length.toLocaleString()} bookings • ${new Date().toLocaleString()}`;
+}
+$('runAudit').onclick=()=>{$('status').textContent='Audit chalu hai…';setTimeout(runAudit,30)};
+function counts(){return{ALL:audits.length,CRITICAL:audits.filter(a=>a.bucket==='CRITICAL').length,WARNING:audits.filter(a=>a.bucket==='WARNING').length,REVIEW:audits.filter(a=>a.bucket==='REVIEW').length,OK:audits.filter(a=>a.bucket==='OK').length,SEVERE:audits.filter(a=>a.severe).length,WRONG:audits.filter(a=>a.wrong).length}}
+function money(v){return v===null||v===undefined?'—':'₹'+Number(v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function renderAll(){
+ let c=counts();$('kTotal').textContent=c.ALL.toLocaleString();$('kCritical').textContent=c.CRITICAL.toLocaleString();$('kWarning').textContent=c.WARNING.toLocaleString();$('kReview').textContent=c.REVIEW.toLocaleString();$('kOK').textContent=c.OK.toLocaleString();$('kSevere').textContent=c.SEVERE.toLocaleString();$('kWrong').textContent=c.WRONG.toLocaleString();$('kLeak').textContent=money(audits.reduce((x,a)=>x+(a.leak>0?a.leak:0),0));
+ let gap=audits.reduce((s,a)=>s+(a.gap!==null&&a.gap>0?a.gap:0),0);$('kGap').textContent=money(gap);
+ fillBranches();renderTable();renderAnalytics();
+}
+function showBucket(b){currentBucket=b;$('bucketFilter').value=b;document.querySelector('[data-page="audit"]').click();renderTable()}
+function renderTable(){
+ let q=norm($('search').value),b=$('bucketFilter').value,m=$('modeFilter').value,br=$('branchFilter').value;
+ let rows=audits.filter(a=>(b==='ALL'||a.bucket===b||(b==='SEVERE'&&a.severe)||(b==='WRONG'&&a.wrong)||(b==='ERROR'&&a.error))&&(m==='ALL'||a.mode===m)&&(br==='ALL'||a.branch===br)&&(!q||norm([a.cn,a.party,a.branch,a.route,a.source,a.destination,a.error].join(' ')).includes(q)));
+ rows=sortRows(rows);lastView=rows;$('resultCount').textContent=rows.length.toLocaleString()+' records shown';
+ $('auditRows').innerHTML=rows.slice(0,3000).map(a=>`<tr class="${a.severe?'sev':a.wrong?'wrongf':''}" onclick="showDetail(${a.index})">
+ <td><b class="cnl" data-cn="${esc(a.cn)}" title="CN Query dekhne ke liye click karo" onclick="cnOpen(event,this)">${esc(a.cn)}</b></td><td><span class="cnl" data-pc="${esc(cnPartyCode(a))}" data-pn="${esc(a.party)}" title="Party Query dekhne ke liye click karo" onclick="partyOpen(event,this)">${esc(a.party)}</span></td><td>${esc(a.route)}</td><td>${esc(a.mode)}</td><td>${esc(a.unit)}</td>
+ <td>${money(a.rate)}</td><td>${money(a.right)}</td><td>${esc(a.flag||a.rule||'—')}</td><td><span class="pill ${a.bucket.toLowerCase()}">${a.bucket}</span></td><td>${money(a.gap)}</td><td style="min-width:300px;font-size:12px">${esc(a.error)}</td></tr>`).join('');
+ if(rows.length>3000)$('resultCount').textContent+=' • Showing first 3,000 rows; use filters to narrow.';
+}
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function showDetail(i){
+ let a=audits[i];if(!a)return;
+ let fields=[['CN / Docket',a.cn],['Party',a.party],['Booking Branch',a.branch],['Route',a.route],['Mode',a.mode],['Rate Unit',a.unit],['Verified Flag',a.verified],['Applied Rate',money(a.rate)],['Right Rate',money(a.right)],['Weight',a.weight],['Packages',a.packets],['Existing Freight',money(a.freight)],['Calculated Freight',money(a.calc)],['Potential Gap',money(a.gap)],['Audit Rule',a.rule||'No rule matched'],['Status',a.bucket],['Minimum Rate',a.minRate!==undefined?money(a.minRate):'—'],['Flag',a.flag||'—'],['Packet Freight (Pkg × Rate)',money(a.pktFreight)],['Charged Weight',a.chgN],['PKT Effective ₹/kg',a.perKg!==null?money(a.perKg):'—'],['Rate Card Shortfall (est.)',money(a.leak)],['Error Type',a.errKind],['Error',a.error||'—'],['Origin Zone',a.originZone],['Origin Zone Source',a.originSrc||'—'],['Destination Zone',a.destZone],['Destination Zone Source',a.destSrc||'—']];
+ $('detailPanel').innerHTML='<h3>Docket Detail – '+esc(a.cn)+'</h3><div class="detail">'+fields.map(([k,v])=>`<div><b>${esc(k)}</b>${esc(v??'—')}</div>`).join('')+'</div><div class="notice" style="margin-top:12px"><b>Audit Explanation:</b> '+esc(a.explanation)+'</div><h3 style="margin-top:15px">Suggested Action</h3><p class="small">'+esc(a.bucket==='REVIEW'?'Check missing docket, mode, unit, rate or zone data. Correct source fields and rerun audit.':a.bucket==='CRITICAL'?'Verify applied rate and freight amount with the approved rate card. Coordinate with the booking branch / billing team for correction if required.':a.bucket==='WARNING'?'Check the applicable rate card, verification flag and commercial approval.':'Rule matched. Retain supporting approval and complete normal billing verification.')+'</p>';
+}
+$('search').addEventListener('input',renderTable);$('bucketFilter').addEventListener('change',renderTable);$('modeFilter').addEventListener('change',renderTable);
+function chart(id,field,metric){
+ let map={};audits.forEach(a=>{let k=String(a[field]||'Not available');if(field==='errKind'&&k==='No error')return;let v=metric==='gap'?(a.gap>0?a.gap:0):metric==='leak'?(a.leak>0?a.leak:0):1;map[k]=(map[k]||0)+v});
+ let arr=Object.entries(map).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,10),max=Math.max(1,...arr.map(x=>x[1]));
+ $(id).innerHTML=arr.length?arr.map(([k,v])=>`<div class="barline"><span title="${esc(k)}">${esc(k)}</span><div class="bar"><i style="width:${v/max*100}%"></i></div><b>${metric?money(v):v}</b></div>`).join(''):'<span class="muted small">No data yet.</span>';
+}
+function renderAnalytics(){chart('branchChart','branch');chart('partyChart','party');chart('modeChart','mode');chart('routeChart','route');chart('branchGap','branch','gap');chart('partyGap','party','gap');chart('errChart','errKind');chart('branchLeak','branch','leak');chart('partyLeak','party','leak')}
+function saveRules(){let r={};for(const k in RULE_IDS)r[k]=$(RULE_IDS[k]).value;for(const k in CHK_IDS)r[k]=$(CHK_IDS[k]).checked;r.zalias=$('zoneAlias').value;r.bover=$('branchOverride').value;try{localStorage.setItem('nexusRules',JSON.stringify(r));alert('Rules saved. Run audit again to apply updated thresholds.')}catch(e){alert('Browser storage available nahi hai, rules save nahi hue.')}}
+function loadRules(){try{let r=JSON.parse(localStorage.getItem('nexusRules')||'{}');for(const k in RULE_IDS)if(r[k]!==undefined)$(RULE_IDS[k]).value=r[k];for(const k in CHK_IDS)if(r[k]!==undefined)$(CHK_IDS[k]).checked=!!r[k];if(r.zalias!==undefined)$('zoneAlias').value=r.zalias;if(r.bover!==undefined)$('branchOverride').value=r.bover}catch(e){}}
+function saveSnapshot(){
+ if(!audits.length){alert('Pehle audit run karo.');return}
+ let c=counts(),gap=audits.reduce((s,a)=>s+(a.gap!==null&&a.gap>0?a.gap:0),0),rank={CRITICAL:0,WARNING:1,REVIEW:2};
+ let d=audits.filter(a=>a.bucket!=='OK').sort((x,y)=>rank[x.bucket]-rank[y.bucket]).slice(0,4000).map(a=>[String(a.cn),a.bucket[0]]);
+ let list=getHist();list.unshift({id:Date.now(),date:new Date().toLocaleString(),file:lastFileName,...c,gap,d});
+ if(setHist(list.slice(0,20))){renderHistory();alert('Audit snapshot saved in this browser.')}else alert('Browser storage full / unavailable — snapshot save nahi hua.');
+}
+function renderHistory(){
+ let list=getHist();
+ $('historyRows').innerHTML=list.length?list.map((x,i)=>`<tr><td>${esc(x.date)}</td><td>${esc(x.file||'—')}</td><td>${x.ALL}</td><td>${x.CRITICAL}</td><td>${x.WARNING}</td><td>${x.REVIEW}</td><td>${x.OK}</td><td>${money(x.gap)}</td><td><button class="secondary" onclick="compareHistory(${i})">Compare</button> <button class="danger" onclick="deleteSnapshot(${i})">Delete</button></td></tr>`).join(''):'<tr><td colspan="9">No saved snapshots yet.</td></tr>';
+}
+function compareHistory(i){
+ let list=getHist(),a=list[i],b=list[i+1];
+ if(!a||!b){$('compareResult').textContent='Is snapshot ke saath compare karne ke liye next older snapshot available nahi hai.';return}
+ let keys=[['ALL','Total'],['CRITICAL','Critical'],['WARNING','Warnings'],['REVIEW','Review'],['OK','OK'],['gap','Freight Gap']];
+ let col=(k,d)=>d===0||k==='ALL'?'':((k==='OK')===(d>0)?'color:#168653':'color:#d92d45');
+ let rows=keys.map(([k,l])=>{let d=a[k]-b[k],f=v=>k==='gap'?money(v):v;return `<tr><td>${l}</td><td>${f(a[k])}</td><td>${f(b[k])}</td><td style="${col(k,d)}"><b>${d>0?'+':''}${f(d)}</b></td></tr>`}).join('');
+ let ma=new Map((a.d||[]).map(x=>[x[0],x[1]])),mb=new Map((b.d||[]).map(x=>[x[0],x[1]]));
+ let newC=[...ma].filter(([k,v])=>v==='C'&&mb.get(k)!=='C').map(x=>x[0]),gone=[...mb].filter(([k,v])=>v==='C'&&ma.get(k)!=='C').map(x=>x[0]);
+ let lst=(t,arr)=>`<div class="rule"><b>${t} (${arr.length})</b><br><span class="small muted">${arr.length?arr.slice(0,40).map(esc).join(', ')+(arr.length>40?' …':''):'None'}</span></div>`;
+ $('compareResult').innerHTML=`<b>${esc(a.date)} vs ${esc(b.date)}</b><div class="tablewrap"><table><tr><th>Metric</th><th>Newer</th><th>Older</th><th>Change</th></tr>${rows}</table></div>${lst('New critical dockets',newC)}${lst('No longer critical (fixed / not in new file)',gone)}<p class="small muted">Docket-level compare mein har snapshot ke max 4,000 non-OK dockets store hote hain.</p>`;
+}
+const FMT_COLS=['STATUS','CN_BRANCH_CODE','CN_CN_NO','CN_CN_DATE','FROM_NAME','TO_NAME','FROM ZONE','TO ZONE','CNR','CNEE','CN_BLLING_PARTY_CODE','VERIFIED_FLG','PARTY_NAME','FMODE','TMODE','CN_ENTER_BY','ACTUAL_WEIGHT','T_WGT','CN_RATE_PER_KG','CN_RATE_UNIT','T_PKG_NO','CN_RATE_PER_KG_A','RATE CALULATE ','DIFF','CN_TOTAL','CN_TOTAL_TOTAL','REMARKS','REMARK DATE','RIGHT RATE','BRANCH COUNT','PARTY COUNT','0','CN_BILL_NO','ERROR TYPE','ERROR','FLAG','FROM ZONE SOURCE','TO ZONE SOURCE','RATE CARD SHORTFALL'];
+const MON={JAN:1,FEB:2,MAR:3,APR:4,MAY:5,JUN:6,JUL:7,AUG:8,SEP:9,OCT:10,NOV:11,DEC:12};
+function fmtDate(v){
+ if(v===''||v===null||v===undefined)return '';
+ const f=(d,m,y)=>String(d).padStart(2,'0')+'/'+String(m).padStart(2,'0')+'/'+y;
+ if(typeof v==='number'&&v>20000&&v<80000){let d=new Date(Math.round((v-25569)*864e5));return f(d.getUTCDate(),d.getUTCMonth()+1,d.getUTCFullYear())}
+ let t=String(v).trim(),m=t.match(/^(\d{1,2})[-\/ ]([A-Za-z]{3})[A-Za-z]*[-\/ ](\d{2,4})/);
+ if(m&&MON[m[2].toUpperCase()]){let y=+m[3];if(y<100)y+=2000;return f(m[1],MON[m[2].toUpperCase()],y)}
+ m=t.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{2,4})/);if(m){let y=+m[3];if(y<100)y+=2000;return f(m[1],m[2],y)}
+ return t;
+}
+function fixNA(ws){for(const k in ws){if(k[0]==='!')continue;let c=ws[k];if(c&&c.t==='s'&&c.v==='#N/A'){c.t='e';c.v=42;c.w='#N/A'}}}
+function toRows(list){
+ let bc={},pc={},cache={},NA='#N/A';
+ audits.forEach(a=>{if(a.bucket!=='OK'){bc[a.branch]=(bc[a.branch]||0)+1;pc[a.party]=(pc[a.party]||0)+1}});
+ const rv=(a,...ns)=>{let r=a.original;for(const n of ns){let c=cache[n];if(c===undefined){c=Object.keys(r).find(k=>norm(k)===norm(n))||null;cache[n]=c}if(c){let v=r[c];if(v!==undefined&&v!==null&&v!=='')return v}}return''};
+ let rows=list.map(a=>{
+  let billed=a.freight,calc=a.calc,diff=(calc!==null&&calc!==undefined&&billed!==null&&billed!==undefined)?Math.round((billed-calc)*100)/100:'';
+  let v={'STATUS':a.bucket,'CN_BRANCH_CODE':rv(a,'CN_BRANCH_CODE')||a.source||'','CN_CN_NO':a.cn,'CN_CN_DATE':fmtDate(rv(a,'CN_CN_DATE','CN DATE')),
+   'FROM_NAME':rv(a,'FROM_NAME')||a.branch||'','TO_NAME':rv(a,'TO_NAME')||a.destName||'','FROM ZONE':a.originZone||NA,'TO ZONE':a.destZone||NA,
+   'CNR':rv(a,'CNR','CONSIGNOR'),'CNEE':rv(a,'CNEE','CONSIGNEE'),'CN_BLLING_PARTY_CODE':rv(a,'CN_BLLING_PARTY_CODE','CN_BILLING_PARTY_CODE'),'VERIFIED_FLG':rv(a,'VERIFIED_FLG'),
+   'PARTY_NAME':a.party||'','FMODE':rv(a,'FMODE'),'TMODE':rv(a,'TMODE')||a.mode||'','CN_ENTER_BY':rv(a,'CN_ENTER_BY'),
+   'ACTUAL_WEIGHT':a.actN!==null&&a.actN!==undefined?a.actN:rv(a,'ACTUAL_WEIGHT'),'T_WGT':rv(a,'T_WGT')!==''?rv(a,'T_WGT'):(a.weight??''),
+   'CN_RATE_PER_KG':a.rate??'','CN_RATE_UNIT':rv(a,'CN_RATE_UNIT')||a.unit||'','T_PKG_NO':rv(a,'T_PKG_NO'),'CN_RATE_PER_KG_A':billed??'',
+   'RATE CALULATE ':calc??'','DIFF':diff,'CN_TOTAL':rv(a,'CN_TOTAL'),'CN_TOTAL_TOTAL':rv(a,'CN_TOTAL_TOTAL'),'REMARKS':'','REMARK DATE':'',
+   'RIGHT RATE':a.right??NA,'BRANCH COUNT':a.bucket!=='OK'?bc[a.branch]:'','PARTY COUNT':a.bucket!=='OK'?pc[a.party]:'','0':'','CN_BILL_NO':rv(a,'CN_BILL_NO'),
+   'ERROR TYPE':a.error?a.errKind:'','ERROR':a.error||'','FLAG':a.flag||'','FROM ZONE SOURCE':a.originSrc||'','TO ZONE SOURCE':a.destSrc||'','RATE CARD SHORTFALL':a.leak!==null&&a.leak!==undefined?Math.round(a.leak*100)/100:''};
+  return v});
+ rows.hdr=FMT_COLS;return rows;
+}
+function summarize(field){
+ const BK={CRITICAL:'Critical',WARNING:'Warning',REVIEW:'Review',OK:'OK'};let m={};
+ audits.forEach(a=>{let k=a[field]||'Not available';let r=m[k]||(m[k]={Name:k,Total:0,Critical:0,Warning:0,Review:0,OK:0,'Gap ₹':0,'Shortfall ₹ (est.)':0});r.Total++;r[BK[a.bucket]]++;if(a.gap>0)r['Gap ₹']+=a.gap;if(a.leak>0)r['Shortfall ₹ (est.)']+=a.leak});
+ return Object.values(m).sort((x,y)=>(y['Gap ₹']+y['Shortfall ₹ (est.)'])-(x['Gap ₹']+x['Shortfall ₹ (est.)'])||y.Total-x.Total);
+}
+function exportExcel(list){
+ if(!audits.length){alert('Pehle audit run karo.');return}
+ let wb=XLSX.utils.book_new(),add=(n,rows)=>{if(!rows.length)return;let ws=XLSX.utils.json_to_sheet(rows,rows.hdr?{header:rows.hdr}:undefined);fixNA(ws);ws['!cols']=(rows.hdr||Object.keys(rows[0])).map(h=>({wch:Math.max(10,Math.min(34,String(h).length+4))}));XLSX.utils.book_append_sheet(wb,ws,n)},stamp=new Date().toISOString().slice(0,10);
+ if(Array.isArray(list)){
+  if(!list.length){alert('Filter me koi record nahi hai.');return}
+  add('Filtered Results',toRows(list));XLSX.writeFile(wb,'NEXUS_FREIGHT_AUDIT_FILTERED_'+stamp+'.xlsx');return;
+ }
+ let c=counts(),gap=audits.reduce((s,a)=>s+(a.gap!==null&&a.gap>0?a.gap:0),0);
+ add('Summary',[{Metric:'File',Value:lastFileName},{Metric:'Total Bookings',Value:c.ALL},{Metric:'Critical',Value:c.CRITICAL},{Metric:'Warnings',Value:c.WARNING},{Metric:'Review',Value:c.REVIEW},{Metric:'OK',Value:c.OK},{Metric:'Severe Low Rate',Value:c.SEVERE},{Metric:'Wrong Freight (PKT)',Value:c.WRONG},{Metric:'Dockets with Error',Value:audits.filter(a=>a.error).length},{Metric:'Rate Card Shortfall ₹ (est.)',Value:Math.round(audits.reduce((x,a)=>x+(a.leak>0?a.leak:0),0))},{Metric:'Potential Freight Gap ₹',Value:Math.round(gap*100)/100}]);
+ add('Audit Results',toRows([...audits].sort((x,y)=>prio(x)-prio(y))));
+ for(let b of ['CRITICAL','WARNING','REVIEW','OK'])add(b,toRows(audits.filter(a=>a.bucket===b)));
+ add('Freight Gap',toRows(audits.filter(a=>a.gap!==null&&a.gap>0)));add('Severe Low Rate',toRows(audits.filter(a=>a.severe)));add('Wrong Freight PKT',toRows(audits.filter(a=>a.wrong)));add('Errors',toRows(audits.filter(a=>a.error)));add('Error Summary',errSummary());add('Unmatched Branches',unmatchedBranches());
+ add('By Branch',summarize('branch'));add('By Party',summarize('party'));
+ XLSX.writeFile(wb,'NEXUS_FREIGHT_AUDIT_'+stamp+'.xlsx');
+}
+document.querySelectorAll('nav button').forEach(btn=>btn.addEventListener('click',()=>{
+ document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));btn.classList.add('active');
+ document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$(btn.dataset.page).classList.add('active');
+}));
+document.querySelectorAll('th[data-sort]').forEach(th=>th.addEventListener('click',()=>{
+ let k=th.dataset.sort;if(sortKey===k)sortDir=-sortDir;else{sortKey=k;sortDir=1}
+ document.querySelectorAll('th[data-sort]').forEach(x=>x.classList.remove('sorted-asc','sorted-desc'));th.classList.add(sortDir===1?'sorted-asc':'sorted-desc');renderTable();
+}));
+$('branchFilter').addEventListener('change',renderTable);
+['rRTL','rNPTP','rAIR','rPKT','rTRAIN','rSURF','rEXP','rLOW','rPKTB'].forEach(i=>$(i).addEventListener('input',updateRuleLogic));
+(function restoreSaved(){
+ let m=loadStore('nexusMaster');
+ if(m&&m.recs&&m.recs.length){try{MST=buildMasterFrom(m.recs);boxInfo('masterInfo',`${m.name} • ${MST.count.toLocaleString()} branches • saved ${m.date}`,true)}catch(e){MST=null}}
+ let r=loadStore('nexusRate');
+ if(r&&r.surface){rateMaps={surface:new Map(r.surface),air:new Map(r.air||[]),train:new Map(r.train||[])};rateSheetNames=r.sheets||[];rateZoneSets=null;
+  $('rateStatus').textContent='Uploaded (saved)';$('rateSheets').textContent=rateSheetNames.join(' • ');$('rateInfo').textContent=r.info||'';
+  boxInfo('rateBoxInfo',`${r.name} • ${Object.values(rateMaps).reduce((a,x)=>a+x.size,0)} rates • saved ${r.date}`,true)}
+})();
+loadRules();updateRuleLogic();renderHistory();
+
+/* ===== CN QUERY POPUP (click CN -> mini popup -> click popup -> full view) ===== */
+const CN_DEF=location.protocol==='file:'?'http://127.0.0.1:8765/api/cn/{cn}':'/freight-audit/api/cn/{cn}',cnCache=new Map();
+let cnCur=null,cnRect=null;
+const CN_MAIN=[['CN Date','cnDate'],['Status','currentStatus'],['Reason','reasonDesc'],['Source','source'],['Destination','destination'],['Consignor','consignor'],['Consignee','consignee'],['Billing Party','billingParty'],['Billing Location','billingLocation'],['Booking Mode','bookingMode'],['Freight Mode','freightMode'],['Delivery Mode','deliveryMode'],['Lorry Type','lorryType'],['Lorry No','lorryNo'],['Pkg','pkg'],['Qty','qty'],['Actual Wt','actualWeight'],['Charged Wt','chargedWeight'],['Gross Value','grossValue'],['Net Value','netValue'],['Freight Total','freightTotal'],['Verify','verifyStatus'],['Delivery Date','deliveryDate'],['POD Upload','podUpload'],['POD Rec Date','podRecDate'],['Current Branch','currentBranchName'],['Damage Token','damageToken'],['Damage Status','damageTokenStatus'],['Remarks','remarks'],['Delivery Address','dlyAddress'],['Booking Address','bookingAddress']];
+function cnApiCfg(){try{return localStorage.getItem('nexusCnApi')||CN_DEF}catch(e){return CN_DEF}}
+function cnApiUrl(cn){let t=cnApiCfg(),c=encodeURIComponent(cn);return t.includes('{cn}')?t.split('{cn}').join(c):t.replace(/\/$/,'')+'/'+c}
+function cnFd(v){return v?String(v).replace('T',' ').replace(/\.\d+$/,''):v}
+async function cnFetch(u,extra){
+ const key=()=>{try{return localStorage.getItem('nexusCnKey')||''}catch(e){return ''}},go=()=>{let k=key(),h=Object.assign(k?{'x-access-key':k}:{},extra||{});return fetch(u,{cache:'no-store',headers:h})};
+ let r=await go();
+ if(r.status===401){let k=prompt('Access key daalo:');if(k){try{localStorage.setItem('nexusCnKey',k.trim())}catch(e){}r=await go()}if(r.status===401){try{localStorage.removeItem('nexusCnKey')}catch(e){}}}
+ return r;
+}
+async function cnLoad(cn,force){
+ if(!force&&cnCache.has(cn))return cnCache.get(cn);
+ let r=await cnFetch(cnApiUrl(cn));
+ if(!r.ok){let m='';try{m=(await r.json()).message}catch(e){}throw new Error('HTTP '+r.status+(m?' – '+m:''))}
+ let j=await r.json();
+ if(!j||!j.data||!j.data.main)throw new Error((j&&j.message)||'CN data nahi mila');
+ cnCache.set(cn,j.data);return j.data;
+}
+function cnPlace(){let p=$('cnPop');if(!cnRect)return;let w=p.offsetWidth,h=p.offsetHeight,x=Math.min(Math.max(8,cnRect.left),innerWidth-w-8),y=cnRect.bottom+6;if(y+h>innerHeight-8)y=Math.max(8,cnRect.top-h-6);p.style.left=x+'px';p.style.top=y+'px'}
+const cnHead=cn=>`<div class="cnh"><b>CN ${esc(cn)}</b><span class="cnx" onclick="cnClose()">✕</span></div>`;
+function cnOpen(ev,el){
+ ev.stopPropagation();let cn=String(el.dataset.cn||'').trim();if(!cn)return;
+ cnCur=cn;pCur=null;cnRect=el.getBoundingClientRect();$('cnPop').style.display='block';cnPopFill(cn);
+}
+async function cnPopFill(cn,force){
+ let p=$('cnPop');p.innerHTML=cnHead(cn)+'<div class="cnb muted small">CN query load ho raha hai…</div>';cnPlace();
+ try{let d=await cnLoad(cn,force);if(cnCur!==cn)return;p.innerHTML=cnMini(cn,d)}
+ catch(e){if(cnCur!==cn)return;p.innerHTML=cnErr(cn,e)}
+ cnPlace();
+}
+function cnMini(cn,d){
+ let m=d.main,b=(d.billFreight||[])[0]||{},ok=/deliver/i.test(m.currentStatus||''),
+ R=(k,v)=>`<div class="cnr"><span>${k}</span><b>${v==null||v===''?'—':esc(v)}</b></div>`;
+ return cnHead(cn)+`<div class="cnc" onclick="cnFull()"><div style="margin-bottom:6px"><span class="pill ${ok?'ok':'warning'}">${esc(m.currentStatus||'—')}</span></div>`
+ +R('CN Date',m.cnDate)+R('From',m.source)+R('To',m.destination)+R('Consignor',m.consignor)+R('Consignee',m.consignee)
+ +R('Weight',(m.chargedWeight??'—')+' kg chg / '+(m.actualWeight??'—')+' act')+R('Pkg / Mode',(m.pkg??'—')+' • '+(m.freightMode||'—')+' • '+(m.bookingMode||'—'))
+ +R('Branch',m.currentBranchName)+R('Bill',b.billNo?b.billNo+' • '+b.billDate+' • '+money(b.totalAmt):null)
+ +'<div class="cnf">Poora CN Query kholne ke liye click karo ▸</div></div>';
+}
+function cnErr(cn,e){
+ return cnHead(cn)+`<div class="cnb"><div style="color:#b42335;font-weight:700">CN fetch nahi hua (${esc(e.message)})</div>
+ <p class="small muted">CN fetch fail hua. Hosted site par Netlify ka ACCESS_KEY aur function check karo; PC par local use me <b>python3 cn_proxy.py</b> chalao. Ya ops portal ke Network tab se response JSON neeche paste karo.</p>
+ <textarea id="cnPaste" rows="3" style="width:100%" placeholder="CN status JSON paste karo"></textarea>
+ <div class="row" style="margin-top:6px"><button class="primary" onclick="cnPasteGo()">Load JSON</button><button class="secondary" onclick="cnSetApi()">API URL</button><button class="secondary" onclick="cnPopFill(cnCur,true)">Retry</button></div></div>`;
+}
+function cnPasteGo(){try{let j=JSON.parse($('cnPaste').value),d=j.data||j;if(!d.main)throw 0;cnCache.set(cnCur,d);cnPopFill(cnCur)}catch(e){alert('Valid CN status JSON nahi hai.')}}
+function cnSetApi(){
+ let t=prompt('CN API URL ({cn} jahan CN aana ho). Khali chhodo to default use hoga:',cnApiCfg());if(t===null)return;
+ try{t.trim()?localStorage.setItem('nexusCnApi',t.trim()):localStorage.removeItem('nexusCnApi')}catch(e){}
+ cnCache.clear();cnPopFill(cnCur,true);
+}
+function cnClose(){$('cnPop').style.display='none'}
+function cnCloseFull(){$('cnFullBox').style.display='none'}
+function cnFull(){
+ let d=cnCache.get(cnCur);if(!d)return;cnClose();
+ let ok=/deliver/i.test(d.main.currentStatus||'');
+ $('cnFullTitle').innerHTML='CN Query – '+esc(cnCur)+' <span class="pill '+(ok?'ok':'warning')+'">'+esc(d.main.currentStatus||'—')+'</span>';
+ pFull=false;cnShow(d);$('cnFullBox').style.display='flex';
+}
+const cnT=(h,rows)=>rows.length?`<div class="tablewrap"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr style="cursor:default">${r.map(c=>`<td>${esc(c??'—')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'<p class="muted small">Koi record nahi.</p>';
+function cnFullHtml(d){
+ let m=d.main,dd=d.ddr||{},mr=d.mr||{},ad=d.adr||{},ch=d.challan||[],b=(d.billFreight||[])[0]||{},[eb,ed]=String(m.enterDateInfo||'').split(','),
+ yc={YELLOW:'#ffe600',RED:'#ff8a8a',GREEN:'#8ee08e'}[String(m.damageTokenStatus||'').toUpperCase()]||'#e8e8e8',
+ G=x=>`<div class="pk">${x}</div>`,V=v=>v==null||v===''?'—':esc(v),F=(l,v)=>`<div><label>${l}</label>${V(v)}</div>`,P=(l,a,c)=>`<div><label>${l}</label>${V(a)} &nbsp;<span class="muted">${V(c)}</span></div>`,
+ B=(t,x)=>`<div class="pks"><div class="pkh">${t}</div><div class="pkb">${x}</div></div>`,h='';
+ if(d.cnAiSummary&&d.cnAiSummary.summary)h+=`<div class="notice" style="margin-bottom:14px"><b>AI Summary:</b> ${esc(d.cnAiSummary.summary)}</div>`;
+ h+=B('CN DETAILS',G(P('CN No / Date',m.cnNo,m.cnDate)+P('Manual No / Date',m.manualNo,m.manualDate)+F('Reason',m.reasonDesc)+P('Status / Date',m.cnStatusText,m.writeoffDate)+P('Gross / Net Value',m.grossValue,m.netValue)+P('Pkg / Qty',m.pkg,m.qty)+P('Actual / Chg Wt',m.actualWeight,m.chargedWeight)
+  +F('Source Branch',m.source)+F('Consignor',m.consignor)+F('Last Location',m.lastLocation)+F('Lorry Type',m.lorryType)+F('Verified',m.verifyStatus)+F('Indent No',m.indentNo)
+  +F('Destination Branch',m.destination)+F('Consignee',m.consignee)+F('Remarks',m.wrRemarks)+P('Enter By',eb,ed)+F('Extra Expense',m.extraExpense)+F('Remarks',m.remarks)+F('Xtra Material',m.xtraMaterial)
+  +F('Billing Party',m.billingParty)+F('Billing Location',m.billingLocation)+P('Booking / Delivery',m.bookingMode,m.deliveryMode)+P('Freight Mode / Old CN',m.freightMode,m.oldCnNo))
+  +'<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="btnb" onclick="cnSub(\'inv\')">INVOICE DETAIL</button><button class="btnb" onclick="cnSub(\'fr\')">FREIGHT DETAILS</button><button class="btnb" onclick="cnSub(\'cr\')">CREDIT NOTE</button></div>');
+ h+=B('CHALLAN DETAILS','<div class="dmg">'+G(`<div><label>DMG/SE Token</label><span style="background:${yc};padding:1px 6px">${V(m.damageToken)}</span></div>`+P('EDD / ETA',m.edd,m.eta)+F('Last Notice',mr.notice)+F('Current Branch',m.currentBranchName)+F('PP Box',m.ppBox))+'</div>'
+  +cnT(['Challan No','Manual','Date / Time','Lorry No','Emp','Emp Name','Type','Source','Destination','Gate In','Time','Scan'],ch.map(c=>[c.challanNo,c.manualChallan,c.challanDate,c.lorryNo,c.enterBy,c.enterName,c.chType,c.chSourceCode+' · '+c.chSource,c.chDestCode+' · '+c.chDestination,cnFd(c.gateInDate),c.arrivalTime,c.scanStatus])));
+ h+=B('ADDITIONAL DETAILS','<div class="pkt">DDR &amp; POD</div>'+G(F('DDR No',dd.outDdrNo)+F('POD Upload',m.podUpload)+F('ADR No',ad.adrNo)+F('MR No',mr.mrNo)+F('Bill No',b.billNo)+F('DDR Date',cnFd(dd.outDdrDate))+F('HO Receive',cnFd(m.podRecDate))+F('ADR Date',ad.adrDate)+F('MR Date',mr.mrDate)+F('Bill Date',b.billDate)+F('GIN No',dd.outGinNo)+F('ADR Destination',ad.adrDestination)+F('MR Amount',mr.mrAmount)+F('Bill Amount',b.totalAmt==null?null:money(b.totalAmt))+F('DDR Remark',dd.outDdrRemark)+F('Cheque Bounce MR No',mr.chqMrNoVal)+F('Cheque Bounce Date',mr.chqBounceDate)+F('FOC CN',mr.focCnNo)+F('Retail QR Payment',mr.rtlQrStatus))
+  +'<div class="pkt">OTHER</div>'+G(F('Sticker BR',m.stickerBrVal)+F('Book Add',m.bookingAddress)+F('Coll Type',m.collType)+F('NOC No',m.nocNo)+F('Dly Add',m.dlyAddress)+F('Coll Amt',m.collAmt)));
+ h+=B('ACTIVITY LOG','<div id="cnAct" class="muted small">Loading…</div>');
+ h+=`<details style="margin-top:8px"><summary class="small muted" style="cursor:pointer">Raw JSON</summary><pre style="white-space:pre-wrap;font-size:11px;background:#f5f7fb;padding:10px;border-radius:8px;max-height:300px;overflow:auto">${esc(JSON.stringify(d,null,2))}</pre></details>`;
+ return h;
+}
+function cnShow(d){$('cnFullBody').innerHTML=cnFullHtml(d);cnAct(cnCur)}
+const cnActUrl=cn=>{let u=cnApiUrl(cn);return u.includes('/api/cn/')?u.replace('/api/cn/','/api/activity/'):null};
+async function cnAct(cn){
+ let u=cnActUrl(cn),put=x=>{if(cnCur===cn&&$('cnAct'))$('cnAct').innerHTML=x},bad=t=>`<div style="color:#b42335;text-align:center;padding:10px">⚠ ${esc(t)}</div>`;
+ if(!u)return put(bad('Activity log ke liye cn_proxy.py wala API URL chahiye.'));
+ try{
+  let r=await cnFetch(u),j=await r.json(),a=j&&j.data;
+  if(!r.ok||j.status==='error'||!a)return put(bad((j&&j.message)||'Activity log nahi mila'));
+  a=Array.isArray(a)?a:(Array.isArray(a.logs)?a.logs:[a]);
+  put(a.length&&typeof a[0]==='object'?cnT(Object.keys(a[0]),a.map(x=>Object.values(x).map(v=>v&&typeof v==='object'?JSON.stringify(v):v))):'<span class="muted small">Koi activity nahi.</span>');
+ }catch(e){put(bad('Activity log load nahi hua ('+e.message+')'))}
+}
+const CN_FR=[['Rate Per Unit','cnRatePerKg'],['Rate Per Pkg','cnRatePerPkg'],['ST Charge','cnTCharges'],['Surcharge(%)','cnSurcharge'],['Hamali','cnHamali'],['Service Tax','cnSTax'],['F.O.V.(%)','cnFov'],['Collection Charges','cnCollectionCharges'],['Dtn/Special Del. Charges','cnDetentionCharges'],['ODA/Logistics Charges(%)','cnLogisticsCharges'],['Delivery Charges','cnDeliveryCharges'],['Octroi Charges','cnOctroiCharges'],['Octroi Serv Charges','cnOctroiServCharges'],['Demurage Charges','cnDemurageCharges'],['Other(COD)','cnCodOther']];
+function cnFreight(d){
+ let f=d.freight||{},n=v=>v==null?'—':Number(v).toFixed(2),R=(l,a,c)=>`<div class="frg"><span class="small muted">${l}</span><span class="fbx">${a}</span><span class="fbx">${c}</span></div>`,
+ F=(l,v)=>`<div><label>${l}</label>${v==null?'—':esc(v)}</div>`;
+ return `<div class="pk" style="margin-bottom:12px">${F('Total Weight (KG)',f.twgt)}${F('Total Package No',f.tpkgNo)}${F('CN No',cnCur)}${F('Unit Type (code)',f.cnRateUint)}</div><div class="frg small muted"><span></span><b>Rate</b><b>Amount</b></div>`
+ +CN_FR.filter(([l,k])=>f[k]!=null||f[k+'A']!=null).map(([l,k])=>R(l,n(f[k]),n(f[k+'A']))).join('')
+ +R('Amount',n(f.cnTotal),'')+R('SGST Rate(%)',n(f.cnSgstRate),n(f.cnSgstRateA))+R('CGST Rate(%)',n(f.cnCgstRate),n(f.cnCgstRateA))+R('IGST Rate(%)',n(f.cnIgstRate),n(f.cnIgstRateA))
+ +R('Total Amount',n(f.cnTotalTotal),'')+`<div class="pk" style="margin-top:10px">${F('Manual MR No',f.cnManualMrNo)}</div>`;
+}
+function cnSub(k){
+ let d=cnCache.get(cnCur);if(!d)return;let t,h;
+ if(k==='inv'){t='Invoice Detail';h=cnT(['Invoice No','Invoice Date','E-way Bill','Pkg','Qty','L×W×H','Charged Wt'],(d.invoice||[]).map(i=>[i.cnInvoiceNo,cnFd(i.cnInvoiceDate),i.ewayBillNo,i.cnPkg,i.cnQty,i.cnLength+'×'+i.cnWidth+'×'+i.cnHeight+' '+(i.cftUnit||''),i.cnChargeWt]))}
+ else if(k==='cr'){t='Credit Note';let a=d.creditNote||[];h=a.length?cnT(Object.keys(a[0]),a.map(x=>Object.values(x))):'<p class="muted small">Koi credit note nahi.</p>'}
+ else{t='Freight Details';h=cnFreight(d)}
+ $('cnSubT').textContent=t+' – '+cnCur;$('cnSubB').innerHTML=h;$('cnSubBox').style.display='flex';
+}
+function cnCopy(){try{navigator.clipboard.writeText(pFull?pCur:cnCur)}catch(e){}}
+async function cnRefresh(){try{if(pFull)pShow(await partyLoad(pCur,true));else cnShow(await cnLoad(cnCur,true))}catch(e){alert('Refresh fail: '+e.message)}}
+document.addEventListener('click',e=>{if(!e.composedPath().includes($('cnPop')))cnClose()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){cnClose();cnCloseFull();$('cnSubBox').style.display='none'}});
+
+/* ===== PARTY QUERY (click party -> mini popup -> click -> full) ===== */
+let pCur=null,pFull=false;const pCache=new Map();
+const pg=(o,n)=>{let k=Object.keys(o).find(k=>k.replace(/\s+/g,'').toLowerCase()===n.replace(/\s+/g,'').toLowerCase());return k?o[k]:''};
+function cnPartyCode(a){let r=a.original||{};for(const n of ['CN_BLLING_PARTY_CODE','CN_BILLING_PARTY_CODE','BILLING_PARTY_CODE','BILLING PARTY CODE','PARTY_CODE','PARTY CODE']){let k=Object.keys(r).find(k=>norm(k)===norm(n));if(k&&r[k]!==''&&r[k]!=null)return String(r[k]).trim()}return''}
+const partyUrl=c=>{let u=cnApiUrl(c);return u.includes('/api/cn/')?u.replace('/api/cn/','/api/party/'):null};
+const pBl=()=>{try{return localStorage.getItem('nexusBl')||''}catch(e){return ''}};
+const pHead=c=>`<div class="cnh"><b>PARTY ${esc(c)}</b><span class="cnx" onclick="cnClose()">✕</span></div>`;
+function pParse(html){
+ let doc=new DOMParser().parseFromString(html,'text/html'),t=[...doc.querySelectorAll('table')].find(t=>!t.querySelector('table')&&t.rows[0]&&/ccode/i.test(t.rows[0].textContent)&&/cname/i.test(t.rows[0].textContent));
+ if(!t)throw new Error('Party table nahi mili (login ya error page ho sakta hai)');
+ let hd=[...t.rows[0].cells].map(c=>c.textContent.trim());
+ return [...t.rows].slice(1).map(r=>{let o={};[...r.cells].forEach((c,i)=>o[hd[i]||('Col'+i)]=c.textContent.replace(/\s+/g,' ').trim());return o}).filter(o=>Object.values(o).some(v=>v));
+}
+async function partyLoad(code,force){
+ if(!force&&pCache.has(code))return pCache.get(code);
+ let u=partyUrl(code);if(location.protocol==='file:'||!u)throw new Error('Party query sirf hosted (Netlify) app me chalta hai');
+ let r=await cnFetch(u,pBl()?{'x-bl-code':pBl()}:null),j=await r.json().catch(()=>null);
+ if(!r.ok||!j||!j.html)throw new Error('HTTP '+r.status+((j&&j.message)?' – '+j.message:''));
+ let rows=pParse(j.html);
+ if(!rows.length){let e=new Error('Koi record nahi mila');e.empty=1;throw e}
+ let ex=rows.filter(o=>String(pg(o,'CCode')).trim()===String(code).trim()),res={rows:ex.length?ex:rows,all:rows.length};
+ pCache.set(code,res);return res;
+}
+function partyOpen(ev,el){
+ ev.stopPropagation();let code=String(el.dataset.pc||'').trim();
+ cnCur=null;pCur=code||null;cnRect=el.getBoundingClientRect();let p=$('cnPop');p.style.display='block';
+ if(!code){p.innerHTML=pHead(el.dataset.pn||'')+'<div class="cnb"><b>Is booking row me party code nahi mila.</b><p class="small muted">Booking file me CN_BLLING_PARTY_CODE (ya PARTY CODE) column chahiye.</p></div>';cnPlace();return}
+ partyFill(code);
+}
+async function partyFill(code,force){
+ let p=$('cnPop');p.innerHTML=pHead(code)+'<div class="cnb muted small">Party query load ho rahi hai…</div>';cnPlace();
+ try{let d=await partyLoad(code,force);if(pCur!==code||cnCur)return;p.innerHTML=partyMini(code,d)}
+ catch(e){if(pCur!==code||cnCur)return;p.innerHTML=partyErr(code,e)}
+ cnPlace();
+}
+function partyMini(code,d){
+ let o=d.rows[0],R=(k,v)=>`<div class="cnr"><span>${k}</span><b>${v?esc(v):'—'}</b></div>`;
+ return pHead(code)+`<div class="cnc" onclick="partyFull()"><div style="margin-bottom:6px"><b>${esc(pg(o,'CNAME')||'—')}</b>${d.rows.length>1?` <span class="muted">(+${d.rows.length-1} aur record)</span>`:''}</div>`
+ +R('Address',pg(o,'Address'))+R('Booking Loc',pg(o,'Booking Location'))+R('Bill Loc',pg(o,'Bill Loc'))+R('GST No',pg(o,'GST NO'))+R('Type / Verify',[pg(o,'Type'),pg(o,'Verify')].filter(Boolean).join(' • '))+R('Status',pg(o,'Status'))+R('Master Code',pg(o,'Master Code'))+R('Kom',pg(o,'Kom'))+R('Mobile',pg(o,'CUSTOMER MOBILE NO'))+R('Cont Rate',pg(o,'CONT RATE'))
+ +'<div class="cnf">Poora Party Query kholne ke liye click karo ▸</div></div>';
+}
+function partyErr(code,e){
+ return pHead(code)+`<div class="cnb"><div style="color:#b42335;font-weight:700">${e.empty?'Party record nahi mila':'Party fetch nahi hua ('+esc(e.message)+')'}</div>${e.empty?'<p class="small muted">Code sahi hai to BL code (billing location) ka filter lagi ho sakti hai. "BL code" dabao aur apna billing location code daalo.</p>':''}<div class="row" style="margin-top:8px"><button class="secondary" onclick="partySetBl()">BL code${pBl()?' ('+esc(pBl())+')':''}</button><button class="secondary" onclick="partyFill(pCur,true)">Retry</button></div></div>`;
+}
+function partySetBl(){let t=prompt('Billing Location (BL) code daalo. Khali chhodo to koi BL filter nahi lagega:',pBl());if(t===null)return;try{t.trim()?localStorage.setItem('nexusBl',t.trim()):localStorage.removeItem('nexusBl')}catch(e){}pCache.clear();partyFill(pCur,true)}
+function partyFull(){
+ let d=pCache.get(pCur);if(!d)return;cnClose();pFull=true;
+ $('cnFullTitle').textContent='Party Query – '+pCur;pShow(d);$('cnFullBox').style.display='flex';
+}
+function pShow(d){
+ $('cnFullBody').innerHTML=d.rows.map(o=>`<div class="pks"><div class="pkh">${esc(pg(o,'CNAME'))} (${esc(pg(o,'CCode'))})</div><div class="pkb"><div class="pk">${Object.entries(o).map(([k,v])=>`<div><label>${esc(k)}</label>${v?esc(v):'—'}</div>`).join('')}</div></div></div>`).join('')+(d.all>d.rows.length?`<p class="muted small">Total ${d.all} record mile, exact code wale dikhaye.</p>`:'');
+}
+</script>
+</body>
+</html>

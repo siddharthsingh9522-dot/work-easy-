@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TBB Customer Finder</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>TBB Customer Finder</h1>
+  <div>Phase 3 &middot; Direct portal search (no browser) &middot; TBB / RTL &middot; KOM &middot; Party Sheet</div>
+</header>
+<main>
+
+<section class="panel">
+  <h3>Step 1 &mdash; Portal connection</h3>
+  <p class="hint">Koi browser nahi khulega. Tool seedha <code>customer.php</code> par POST karta hai (cname, ccode, lcode, blcode, mcode, custgst, submit=Search).</p>
+  <label class="lbl">Portal URL</label>
+  <input id="url" type="text" spellcheck="false">
+  <details>
+    <summary>Portal login / session maange to &mdash; Cookie paste karo</summary>
+    <ol class="hint">
+      <li>Apne normal Chrome me OM Sanchar portal kholo (login ke baad customer page).</li>
+      <li>F12 &rarr; <b>Network</b> &rarr; customer search karo &rarr; <code>customer.php</code> par click &rarr; <b>Headers</b> &rarr; <b>Request Headers</b> &rarr; <code>Cookie</code>.</li>
+      <li>Cookie ki poori value copy karke yahan paste karo. Ye sirf is app ki memory me rehti hai, disk par save nahi hoti.</li>
+    </ol>
+    <textarea id="cookie" rows="3" placeholder="PHPSESSID=...; other=..." spellcheck="false"></textarea>
+    <button class="ghost" id="btnClearCookie" type="button">Clear cookie</button>
+  </details>
+  <div class="row">
+    <button id="btnSave" type="button">Save &amp; Test connection</button>
+    <span id="connStatus" class="status">Checking&hellip;</span>
+  </div>
+</section>
+
+<section class="panel">
+  <h3>Step 2 &mdash; Billing report</h3>
+  <input type="file" id="file" accept=".xlsx,.xls,.csv">
+  <p class="hint">Columns: <b>CUSTOMER_CUSTOMER_NAME</b> aur <b>BILL_BRANCH_CODE</b> (header row apne aap dhundh li jaati hai).</p>
+  <div id="fileinfo"></div>
+  <div id="colpick" hidden>
+    <p class="warn">Required columns nahi mile &mdash; neeche se select karo:</p>
+    Customer name: <select id="selName"></select>
+    Bill branch code: <select id="selBranch"></select>
+    <button id="btnUseCols" type="button">Use these columns</button>
+  </div>
+  <div class="opts">
+    <label><input type="checkbox" id="useCache" checked> Party Sheet / cache use karo (purani party dubara portal par search nahi hogi)</label>
+    <label><input type="checkbox" id="ignoreInactive"> Inactive TBB (Status &ne; 1) ko TBB na maano</label>
+    <label>Har search ke beech gap: <input type="number" id="delay" value="1.5" min="0.5" max="30" step="0.5"> seconds
+      <span class="hint">(portal 403 de to gap badhao; 403 aane par tool khud gap double kar deta hai)</span></label>
+  </div>
+  <div class="row">
+    <button id="run" disabled type="button">Start TBB Search</button>
+    <button id="stop" class="danger" hidden type="button">Stop</button>
+  </div>
+  <progress id="bar" value="0" max="1" hidden></progress>
+  <pre id="log">Waiting for file&hellip;</pre>
+</section>
+
+<section class="panel">
+  <h3>Summary</h3>
+  <div class="stats">
+    <div class="stat">Billing rows<br><b id="sRows">0</b></div>
+    <div class="stat">Unique parties<br><b id="sParties">0</b></div>
+    <div class="stat tbb">TBB customer (booked in RTL)<br><b id="sTbb">0</b></div>
+    <div class="stat rtl">RTL (Paid / ToPay)<br><b id="sRtl">0</b></div>
+    <div class="stat unk">Unknown<br><b id="sUnk">0</b></div>
+  </div>
+  <p class="hint"><b>TBB</b> = party ka TBB record billing branch par mila (Bill Loc / Acc Loc / Booking Location) par docket RTL me book hua. <b>RTL</b> = TBB nahi mila ya sab RTL. <b>Unknown</b> = portal par record nahi mila / search fail &mdash; RTL nahi maana jaata.</p>
+</section>
+
+<section class="panel">
+  <h3>Branch-wise analysis</h3>
+  <div class="row">
+    <span id="filters"></span>
+    <input id="q" type="search" placeholder="Customer filter&hellip;">
+    <button id="btnXlsx" type="button">Download analysis (Excel)</button>
+    <button id="btnXlsxTbb" type="button">Download TBB cases only</button>
+  </div>
+  <div class="scroll"><table>
+    <thead><tr><th>#</th><th>Customer</th><th>Bill Branch</th><th>Result</th><th>TBB branches</th><th>Matched on</th><th>KOM</th><th>Source</th><th>Note</th></tr></thead>
+    <tbody id="tbody"></tbody>
+  </table></div>
+  <p class="hint" id="tableNote"></p>
+</section>
+
+<section class="panel">
+  <h3>Party Sheet <span class="count" id="partyCount"></span></h3>
+  <p class="hint">Har party ke TBB records + KOM (emp code, name, mobile, email). Agle runs me same party ka docket aaye to portal query nahi hoti. File ka copy <code>data/party_sheet.xlsx</code> me bhi save hota hai.</p>
+  <div class="row">
+    <a class="btn" href="/api/party_sheet.xlsx">Download Party Sheet (Excel)</a>
+    <button class="ghost" id="btnClear" type="button">Clear cache</button>
+  </div>
+  <div class="scroll short"><table id="partyTable"></table></div>
+</section>
+
+</main>
+<script src="/static/vendor/xlsx.full.min.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
