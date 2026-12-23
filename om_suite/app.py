@@ -12,6 +12,7 @@ from blueprints import billing as billing_bp
 from blueprints import branch as branch_bp
 from blueprints import customer as customer_bp
 from blueprints import dbp as dbp_bp
+from blueprints import einvoice as einvoice_bp
 from blueprints import flows as flows_bp
 from blueprints import freight_audit as freight_bp
 from blueprints import jobs as jobs_bp
@@ -84,6 +85,7 @@ def create_app(config_overrides=None, store=None):
     app.register_blueprint(jobs_bp.bp)
     app.register_blueprint(bridge_api_bp.bp)
     app.register_blueprint(freight_bp.bp)
+    app.register_blueprint(einvoice_bp.bp)
     app.register_blueprint(tbb_finder_bp.bp)
 
     app.before_request(auth.load_user)

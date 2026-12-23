@@ -34,9 +34,8 @@ h1,h2,h3{font-family:var(--font-head);margin:0;color:var(--ink)}
 .icon-btn{width:40px;height:40px;border-radius:9px;border:1px solid var(--border);background:var(--surface);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 .icon-btn svg{width:20px;height:20px}
 .spacer{flex:1}
-.content{width:100%;max-width:1360px;margin:0 auto;padding:1.4rem 1rem 3rem}
+.content{width:100%;max-width:none;margin:0 auto;padding:1.4rem 1rem 3rem}
 @media(min-width:980px){
-  .sidebar{transform:none}.main{margin-left:var(--sidebar-w)}.menu-btn{display:none}
   .topbar{padding:0 1.6rem}.content{padding:1.8rem 1.6rem 3.5rem}
 }
 .usermenu{position:relative}
@@ -118,3 +117,6 @@ body.auth{background:var(--bg)}
 .auth-card .brand{padding:0}
 @media(min-width:900px){.auth-wrap{grid-template-columns:1.05fr 1fr}.auth-side{display:flex}}
 .auth-alt{margin-top:1.1rem;text-align:center;color:var(--ink-soft);font-size:.9rem}
+
+/* drawer: hidden until the menu button is clicked */
+.sidebar{visibility:hidden;transition:transform .25s ease,visibility .25s}.sidebar.open{visibility:visible}

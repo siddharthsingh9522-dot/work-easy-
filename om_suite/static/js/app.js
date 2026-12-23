@@ -7,6 +7,7 @@
     scrim.classList.toggle('show', open);
   }
   if (menuBtn) menuBtn.addEventListener('click', function () { toggle(!sidebar.classList.contains('open')); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') toggle(false); });
   if (scrim) scrim.addEventListener('click', function () { toggle(false); });
   if (sidebar) sidebar.addEventListener('click', function (e) {
     if (e.target.closest('a')) toggle(false);

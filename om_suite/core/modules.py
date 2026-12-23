@@ -65,6 +65,8 @@ MODULES = [
          desc="Purani mail ka format + naya data sheet: har branch/group ko uska mail, recipients purani mail se."),
     dict(id="freight_audit", name="Freight Audit AI", icon="check", group="Reports", status="live",
          endpoint="freight_audit.index", desc="Freight audit upload, rules, CN / Party popup aur Excel export."),
+    dict(id="einvoice", name="E-Invoice Report Maker", icon="file", group="Reports", status="live",
+         endpoint="einvoice.index", desc="Error sheet ke BILL ko PR Bill Register se match karke e-invoice report Excel."),
     dict(id="tbb_finder", name="TBB Customer Finder", icon="search", group="Lookup & Automation", status="live",
          endpoint="tbb_finder.index", desc="Billing report se TBB vs RTL party check, KOM detail ke saath."),
     dict(id="branch_finder", name="Branch Detail Finder", icon="building", group="Lookup & Automation",
