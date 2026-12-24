@@ -43,6 +43,8 @@ class Config:
     # Emails listed here become approved admins the moment they sign up.
     # If this is empty, the very first signup becomes the admin (local/dev convenience).
     ADMIN_EMAILS = _csv("ADMIN_EMAILS")
+    # Production me ADMIN_EMAILS wale signup ko ye secret code bhi dena hota hai
+    ADMIN_SETUP_CODE = os.environ.get("ADMIN_SETUP_CODE", "").strip()
     USER_CACHE_TTL = int(os.environ.get("USER_CACHE_TTL", "10"))  # seconds
 
     # --- storage: Firebase Firestore (recommended) or local SQLite fallback ---

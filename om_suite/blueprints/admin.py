@@ -1,8 +1,10 @@
 """Admin: approve / block / reset users, per-user tool access, audit log."""
-from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
-from werkzeug.security import generate_password_hash
+import shutil
+import time
 
-from core.auth import admin_required, invalidate, new_pv, store
+from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, url_for
+from core import jobs
+from core.auth import admin_required, hash_password, invalidate, new_pv, store
 from core.modules import ASSIGNABLE
 from core.security import temp_password
 
@@ -21,6 +23,30 @@ def users():
     if q:
         rows = [u for u in rows if q in (u["name"] + " " + u["email"]).lower()]
     return render_template("admin_users.html", rows=rows, q=q, assignable=ASSIGNABLE)
+
+
+@bp.route("/health")
+@admin_required
+def health():
+    free = shutil.disk_usage(current_app.config["DATA_DIR"]).free // (1024 * 1024)
+    users = store().list_users()
+    kind = store().kind
+    rows = [("Database", "Firebase (safe)" if kind == "firestore" else "Local file - restart par data ud sakta hai"),
+            ("Users", len(users)), ("Pending approval", sum(u["status"] == "pending" for u in users)),
+            ("Free disk (MB)", free),
+            ("Admin setup code", "set hai" if current_app.config["ADMIN_SETUP_CODE"] else "SET NAHI HAI"),
+            ("Running background jobs", sum(j.status == "running" for j in list(jobs._jobs.values())))]
+    p = current_app.extensions.get("persist")
+    if not p:
+        status = "BAND - Firebase set nahi hai, restart par data ud jayega"
+    elif p.error:
+        status = "DIKKAT: " + p.error
+    else:
+        status = "chalu" + (f", aakhri save {int(time.time() - p.last)} sec pehle" if p.last else "")
+    rows.append(("Cloud data save", status))
+    if p and p.skipped:
+        rows.append(("Bahut badi files (save nahi hui)", len(p.skipped)))
+    return render_template("admin_health.html", rows=rows)
 
 
 @bp.route("/audit")
@@ -71,7 +97,7 @@ def user_action(uid):
         flash(f"{label} ab normal user hai.", "ok")
     elif action == "reset_password":
         tmp = temp_password()
-        s.update_user(uid, pw_hash=generate_password_hash(tmp), pv=new_pv())
+        s.update_user(uid, pw_hash=hash_password(tmp), pv=new_pv())
         flash(f"{label} ka temporary password: {tmp}  (sirf ab dikhega - user ko bata dein)", "temp")
     elif action == "delete":
         s.delete_user(uid)

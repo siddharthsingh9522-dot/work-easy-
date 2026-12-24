@@ -99,6 +99,12 @@ class LocalStore:
             c.execute("INSERT INTO audit (ts, actor, action, detail) VALUES (?,?,?,?)",
                       (time.time(), actor, action, detail))
 
+    def save_file(self, name, data):
+        return False          # local store: files usi disk par hain
+
+    def load_files(self):
+        return {}
+
     def list_audit(self, limit=150):
         with self._conn() as c:
             rows = c.execute("SELECT ts, actor, action, detail FROM audit ORDER BY id DESC LIMIT ?",
@@ -125,6 +131,8 @@ class FirestoreStore:
         self.db = firestore.client()
         self.users = self.db.collection(prefix + "users")
         self.audit = self.db.collection(prefix + "audit")
+        self.files = self.db.collection(prefix + "files")
+        self.blobs = self.db.collection(prefix + "blobs")
 
     def get_user(self, uid):
         d = self.users.document(uid).get()
@@ -157,6 +165,49 @@ class FirestoreStore:
 
     def add_audit(self, actor, action, detail=""):
         self.audit.add({"ts": time.time(), "actor": actor, "action": action, "detail": detail})
+
+    # ---- bade files: 900 KB ke tukdon me (Firestore document limit 1 MB)
+    def save_blob(self, key, data, sha):
+        ref = self.blobs.document(hashlib.sha256(key.encode()).hexdigest())
+        old = ref.get()
+        ver = hashlib.sha256(data).hexdigest()[:16]
+        size = 900_000
+        n = max(1, (len(data) + size - 1) // size)
+        for i in range(n):
+            ref.collection("parts").document(f"{ver}-{i}").set({"data": data[i * size:(i + 1) * size]})
+        ref.set({"key": key, "sha": sha, "ver": ver, "n": n})     # manifest sabse aakhir me
+        if old.exists:
+            o = old.to_dict()
+            if o["ver"] != ver:
+                for i in range(o["n"]):
+                    ref.collection("parts").document(f"{o['ver']}-{i}").delete()
+
+    def list_blobs(self):
+        return {d.to_dict()["key"]: d.to_dict() for d in self.blobs.stream()}
+
+    def load_blob(self, key):
+        ref = self.blobs.document(hashlib.sha256(key.encode()).hexdigest())
+        m = ref.get().to_dict()
+        return b"".join(ref.collection("parts").document(f"{m['ver']}-{i}").get().to_dict()["data"]
+                        for i in range(m["n"]))
+
+    def delete_blob(self, key):
+        ref = self.blobs.document(hashlib.sha256(key.encode()).hexdigest())
+        d = ref.get()
+        if d.exists:
+            m = d.to_dict()
+            ref.delete()
+            for i in range(m["n"]):
+                ref.collection("parts").document(f"{m['ver']}-{i}").delete()
+
+    def save_file(self, name, data):
+        if len(data) > 1_000_000:       # Firestore document limit ~1 MB
+            return False
+        self.files.document(name).set({"data": data, "ts": time.time()})
+        return True
+
+    def load_files(self):
+        return {d.id: d.to_dict() for d in self.files.stream()}
 
     def list_audit(self, limit=150):
         q = self.audit.order_by("ts", direction=self._fs.Query.DESCENDING).limit(limit)

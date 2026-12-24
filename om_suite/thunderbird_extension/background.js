@@ -345,7 +345,7 @@ async function processJobs() {
   }
 
   try {
-    const data = await api(`/api/bridge/poll?limit=5`);
+    const data = await api(`/api/bridge/poll?limit=10`);
     const jobs = data.jobs || [];
     let done = 0, failed = 0;
     for (const job of jobs) {
@@ -361,8 +361,19 @@ async function processJobs() {
             await notify("OM Suite — No match", `No historical mail matched job #${job.id}.`);
           }
         } else if (job.job_type === "send") {
-          const result = await sendJob(job);
-          await report(job.id, result);
+          // Pehle se bheja hua job dobara aaye to mail dobara NAHI jayegi, sirf result dobara report hoga.
+          const key = `${s.username}|${job.id}|${job.payload?.subject || ""}|${(job.payload?.to || []).join(",")}`;
+          const sentMap = (await messenger.storage.local.get({ sentJobs: {} })).sentJobs;
+          let result = sentMap[key]?.result;
+          if (!result) {
+            result = await sendJob(job);
+            sentMap[key] = { at: Date.now(), result };
+            const old = Date.now() - 15 * 86400000;
+            for (const k of Object.keys(sentMap)) if (sentMap[k].at < old) delete sentMap[k];
+            await messenger.storage.local.set({ sentJobs: sentMap });
+          }
+          try { await report(job.id, result); }
+          catch (e) { console.warn("Mail bhej di, result report baad me hoga", e); continue; }
           done++;
           await notify("OM Suite — Mail sent", `To: ${(result.to || []).join(", ") || "(unknown)"}` + (result.recipients_source === "old_mails" ? " (purani mails se)" : result.recipients_source === "app" ? ` (app ke recipients: ${String(result.recipients_note || "").slice(0, 80)})` : ""));
         } else {

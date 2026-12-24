@@ -3,7 +3,7 @@ services:
     name: om-suite
     rootDir: om_suite
     runtime: docker
-    plan: free            # GST Query (Chrome) needs more RAM: use "starter" once Phase 3 is live
+    plan: free
     healthCheckPath: /healthz
     envVars:
       - key: APP_ENV
@@ -11,7 +11,9 @@ services:
       - key: SECRET_KEY
         generateValue: true
       - key: ADMIN_EMAILS
-        value: siddharthsingh9522@gmail.com
+        sync: false
+      - key: ADMIN_SETUP_CODE      # admin signup ke waqt ye code dena hoga
+        generateValue: true
       - key: FIREBASE_PROJECT_ID
         value: ptp-report
       - key: FIREBASE_SERVICE_ACCOUNT_JSON   # paste the service-account JSON here (one line)

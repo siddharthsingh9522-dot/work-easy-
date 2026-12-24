@@ -158,7 +158,10 @@ class Flow:
             states = bq.job_states(self.owner, waiting.values())
             for code, job_id in waiting.items():
                 st, err = states.get(int(job_id), (None, ""))
-                if st == "DONE":
+                if st is None:          # server restart me queue ud gayi
+                    ops[code].update(status="FAILED", job_id=None, updated=time.time(),
+                                     error="Server restart me job kho gaya - Thunderbird Sent folder check karke hi retry karein.")
+                elif st == "DONE":
                     ops[code].update(status="SENT", error="", attempts=ops[code].get("attempts", 0) + 1, updated=time.time())
                 elif st == "ERROR":
                     ops[code].update(status="FAILED", error=(err or "Thunderbird send failed")[:500],

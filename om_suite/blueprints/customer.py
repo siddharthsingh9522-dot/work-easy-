@@ -15,7 +15,7 @@ from core.auth import module_required
 
 bp = Blueprint("customer", __name__, url_prefix="/customer")
 
-DELAY_SECONDS, TIMEOUT_SECONDS, NOT_FOUND_WAIT = 0.4, 30, 15
+DELAY_SECONDS, TIMEOUT_SECONDS, NOT_FOUND_WAIT = 0.4, 20, 15
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
     "Content-Type": "application/x-www-form-urlencoded",

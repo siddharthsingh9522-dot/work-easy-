@@ -12,6 +12,7 @@
 <link rel="apple-touch-icon" href="{{ asset('img/icon-192.png') }}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="{{ asset('js/theme.js') }}"></script>
 <link rel="stylesheet" href="{{ asset('css/tokens.css') }}">
 <link rel="stylesheet" href="{{ asset('css/app.css') }}">
 {% block head %}{% endblock %}
@@ -52,12 +53,15 @@
       <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Open menu">{{ icon('menu') }}</button>
       <h1 class="topbar-title">{% block page_title %}{{ app_name }}{% endblock %}</h1>
       <div class="spacer"></div>
+      <button class="icon-btn" id="searchBtn" type="button" aria-label="Tool search (Ctrl+K)" title="Tool search (Ctrl+K)">&#128269;</button>
+      <button class="icon-btn" id="themeBtn" type="button" aria-label="Dark mode" title="Dark mode">&#9680;</button>
       {% if user %}
       <details class="usermenu" id="userMenu">
         <summary><span class="avatar">{{ user.name[:1]|upper }}</span><span class="uname">{{ user.name }}</span></summary>
         <div class="menu-panel">
           <div class="who"><b>{{ user.name }}</b><span>{{ user.email }}</span><br>{% if user.role == 'admin' %}<span class="pill admin">Admin</span>{% else %}<span class="pill">User</span>{% endif %}</div>
           <a href="{{ url_for('main.settings') }}">{{ icon('settings') }} Settings</a>
+          {% if user.role == 'admin' %}<a href="{{ url_for('admin.health') }}">{{ icon('check') }} System health</a>{% endif %}
           <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit">{{ icon('logout') }} Logout</button></form>
         </div>
       </details>

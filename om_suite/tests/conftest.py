@@ -53,6 +53,7 @@ def _reset_global_state():
     """The login limiter and OmInsights token cache are process-wide; isolate every test."""
     from core import auth, insights
     auth.limiter._hits.clear()
+    auth.signup_limiter._hits.clear()
     insights._tokens.clear()
     auth.invalidate()
     yield

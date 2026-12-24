@@ -1,4 +1,5 @@
 """Login / signup / logout, current-user loading and access decorators."""
+import hmac
 import re
 import threading
 import time
@@ -15,6 +16,21 @@ from .store import UserExists, norm_email, user_id_for
 
 bp = Blueprint("auth", __name__)
 limiter = RateLimiter(max_fails=6, window=600)
+signup_limiter = RateLimiter(max_fails=20, window=3600)
+# scrypt ek hash me ~32 MB leta hai: ek saath 2 se zyada nahi (512 MB free server)
+_hash_slots = threading.BoundedSemaphore(2)
+
+
+def verify_password(pw_hash, pw):
+    with _hash_slots:
+        return check_password_hash(pw_hash, pw)
+
+
+def hash_password(pw):
+    with _hash_slots:
+        return generate_password_hash(pw)
+
+
 _DUMMY_HASH = generate_password_hash("dummy-password-for-timing")
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -129,7 +145,7 @@ def login():
             flash(f"Bahut zyada galat attempts. {wait} second baad try karein.", "error")
             return render_template("login.html", email=email, next=nxt), 429
         u = store().get_user_by_email(email)
-        ok = check_password_hash(u["pw_hash"] if u else _DUMMY_HASH, pw) and u is not None
+        ok = verify_password(u["pw_hash"] if u else _DUMMY_HASH, pw) and u is not None
         if not ok:
             limiter.fail(key)
             flash("Email ya password galat hai.", "error")
@@ -157,6 +173,11 @@ def signup():
         return redirect(url_for("main.dashboard"))
     cfg = current_app.config
     if request.method == "POST":
+        ip = request.remote_addr or ""
+        if signup_limiter.blocked_for(ip):
+            flash("Bahut zyada signup attempts. Ek ghante baad try karein.", "error")
+            return render_template("signup.html", name="", email=""), 429
+        signup_limiter.fail(ip)
         name = (request.form.get("name") or "").strip()
         email = norm_email(request.form.get("email"))
         pw = request.form.get("password", "")
@@ -174,8 +195,14 @@ def signup():
             flash(err, "error")
             return render_template("signup.html", name=name, email=email), 400
         is_admin = email in cfg["ADMIN_EMAILS"] or (not cfg["ADMIN_EMAILS"] and store().is_empty())
+        if is_admin and (cfg["IS_PROD"] or cfg["ADMIN_SETUP_CODE"]):
+            code = (request.form.get("setup_code") or "").strip()
+            want = cfg["ADMIN_SETUP_CODE"]
+            if not want or not hmac.compare_digest(code.encode(), want.encode()):
+                flash("Is email ke liye sahi Admin setup code zaroori hai.", "error")
+                return render_template("signup.html", name=name, email=email), 403
         user = dict(
-            id=user_id_for(email), name=name, email=email, pw_hash=generate_password_hash(pw),
+            id=user_id_for(email), name=name, email=email, pw_hash=hash_password(pw),
             role="admin" if is_admin else "user",
             status="approved" if is_admin else "pending",
             modules=["*"] if is_admin else [],

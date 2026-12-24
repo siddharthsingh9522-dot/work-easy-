@@ -20,7 +20,7 @@ from blueprints import mail as mail_bp
 from blueprints import om as om_bp
 from blueprints import main as main_bp
 from blueprints import paid_topay as ptp_bp
-from core import auth
+from core import auth, limits, persist
 from core.config import Config
 from core.modules import BY_ID, can_access, grouped_for
 from core.security import csrf_token, verify_csrf
@@ -48,15 +48,30 @@ def create_app(config_overrides=None, store=None):
     from dbp import paths as dbp_paths
     from dbp.workspace import purge_old
     dbp_paths.ensure_seeded()
+    from core import master_backup
+    master_backup.restore(app.extensions["store"], dbp_paths.master_dir())
     from core import bridge_queue, jobs as core_jobs
     import omauto.config as om_config
     core_jobs.configure(app.config["DATA_DIR"])
+    persister = None
+    if hasattr(app.extensions["store"], "save_blob"):      # Firestore: free server par data bachaye rakhta hai
+        persister = persist.Persister(app.extensions["store"], app.config["DATA_DIR"], app.config)
+        persister.restore()
+        app.extensions["persist"] = persister
     om_config.configure(app.config["DATA_DIR"])
     om_config.CN_API = app.config["CN_API_URL"]
     om_config.CUSTOMER_API = app.config["CUSTOMER_URL"]
     bridge_queue.configure(app.config["DATA_DIR"] / "bridge")
     bridge_queue.purge_old()
-    purge_old(app.config["DATA_DIR"])
+    purge_old(app.config["DATA_DIR"], days=30)
+    if persister:
+        persister.start()
+
+        @app.after_request
+        def sync_soon(resp):
+            if request.method == "POST":
+                persister.poke()
+            return resp
     if not app.config.get("TESTING"):      # the directory xlsx takes ~8 s to parse: do it once at boot, not on a user's click
         import threading
         from dbp import masters as dbp_masters
@@ -90,6 +105,8 @@ def create_app(config_overrides=None, store=None):
 
     app.before_request(auth.load_user)
     app.before_request(verify_csrf)
+    app.before_request(limits.acquire)
+    app.teardown_request(limits.release)
 
     @app.context_processor
     def inject():

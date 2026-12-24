@@ -4,7 +4,7 @@
 {% block head %}{% include "dbp/_head.html" %}<link rel="stylesheet" href="{{ asset('modules/billing/billing.css') }}">{% endblock %}
 {% block content %}<div id="bsuite"><p class="muted">Loading…</p></div>{% endblock %}
 {% block scripts %}
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="{{ asset('modules/billing/core.js') }}"></script>
 <script src="{{ asset('modules/billing/app.js') }}"></script>
 {% endblock %}

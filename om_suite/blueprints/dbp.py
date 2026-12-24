@@ -6,8 +6,9 @@ import pandas as pd
 from flask import (Blueprint, abort, current_app, flash, g, jsonify, redirect, render_template, request,
                    send_file, url_for)
 
+from core import master_backup
 from core.auth import module_required, store
-from dbp import chatbot, ingest, masters, services
+from dbp import chatbot, ingest, masters, paths, services
 from dbp.workspace import UploadError, Workspace
 
 bp = Blueprint("dbp", __name__, url_prefix="/dbp")
@@ -22,6 +23,12 @@ def _active_module():
     for prefix, mod in ENDPOINT_MODULE.items():
         if ep.startswith(prefix):
             g.active_module = mod
+
+
+def _cloud_backup(stem):
+    st = store()
+    if st.kind == "firestore" and not master_backup.backup(st, paths.master_dir(), stem):
+        flash("File update hui, par cloud backup nahi ho paya (1 MB se badi?). Server restart par purani file aa sakti hai.", "warn")
 
 
 def ws() -> Workspace:
@@ -258,12 +265,15 @@ def directory():
         try:
             if which == "directory":
                 n = masters.replace_directory(f, f.filename)
+                _cloud_backup("directory")
                 flash(f"Directory update ho gayi: {n} rows.", "ok")
             elif which == "branch":
                 n = masters.replace_branch_master(f, f.filename)
+                _cloud_backup("branch_master")
                 flash(f"Branch master update ho gaya: {n} codes.", "ok")
             elif which == "branchfind":
                 n = masters.replace_branch_find(f, f.filename)
+                _cloud_backup("branch_find")
                 flash(f"Controlling-branch file update ho gayi: {n} branches.", "ok")
             else:
                 abort(400)

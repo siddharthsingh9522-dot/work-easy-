@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}System health{% endblock %}
+{% block page_title %}System health{% endblock %}
+{% block content %}
+<div class="card" style="padding:0"><div class="table-wrap"><table class="tbl">
+{% for k, v in rows %}<tr><th style="text-align:left">{{ k }}</th><td>{{ v }}</td></tr>{% endfor %}
+</table></div></div>
+{% endblock %}

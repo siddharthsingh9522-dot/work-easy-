@@ -14,3 +14,13 @@
   --font-mono:'JetBrains Mono','SFMono-Regular',Consolas,monospace;
   --sidebar-w:268px; --topbar-h:60px;
 }
+
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0E1626; --surface:#162238; --surface-2:#1D2C47; --border:#2A3B5C;
+  --ink:#E8EEF9; --ink-soft:#AAB8D0; --ink-faint:#8190A8;
+  --accent:#4C83F5; --accent-strong:#8AB0FF; --accent-soft:#1E3158;
+  --header-bg:#0A101D; --total-bg:#1F3256;
+  --danger:#FF8A80; --danger-soft:#3A1D1C;
+  --success:#6EDB92; --success-soft:#143222; --warn:#F5B85B; --warn-soft:#3A2C10;
+}

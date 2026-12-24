@@ -1,5 +1,6 @@
 """CSRF, login rate-limit, password policy and safe redirects."""
 import hmac
+import re
 import secrets
 import threading
 import time
@@ -60,6 +61,8 @@ class RateLimiter:
 def validate_password(pw: str):
     if len(pw or "") < 8:
         return "Password kam se kam 8 characters ka rakhein."
+    if not (re.search(r"[A-Za-z]", pw) and re.search(r"\d", pw)):
+        return "Password me letters aur number dono rakhein."
     return None
 
 

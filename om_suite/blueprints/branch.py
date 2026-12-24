@@ -19,7 +19,7 @@ HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
     "Content-Type": "application/x-www-form-urlencoded",
 }
-RETRY_COUNT, TIMEOUT, DELAY_RANGE, BLOCK_COOLDOWN = 4, 20, (1.0, 2.0), 15
+RETRY_COUNT, TIMEOUT, DELAY_RANGE, BLOCK_COOLDOWN = 3, 12, (1.0, 2.0), 10
 COLUMNS = ["SEARCH_CODE", "BRANCH_CODE", "BRANCH_NAME", "ADDRESS", "CONTROLLING_BRANCH", "GST_NO"]
 MAX_CODES = 5000
 

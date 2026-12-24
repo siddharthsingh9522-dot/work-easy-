@@ -1,12 +1,11 @@
 """Dashboard, settings, coming-soon pages, health check and PWA files."""
 from flask import (Blueprint, abort, current_app, flash, g, jsonify, redirect, render_template,
                    request, send_from_directory, session, url_for)
-from werkzeug.security import check_password_hash, generate_password_hash
 
 import time
 
 from core import insights
-from core.auth import invalidate, login_required, new_pv, store
+from core.auth import hash_password, verify_password, invalidate, login_required, new_pv, store
 from core.modules import BY_ID, can_access, grouped_for
 from core.security import validate_password
 from dbp import mailcfg
@@ -51,7 +50,7 @@ def settings():
             cur, new, new2 = (request.form.get(k, "") for k in ("current", "new", "confirm"))
             u = store().get_user(g.user["id"])
             err = None
-            if not check_password_hash(u["pw_hash"], cur):
+            if not verify_password(u["pw_hash"], cur):
                 err = "Current password galat hai."
             elif validate_password(new):
                 err = validate_password(new)
@@ -61,7 +60,7 @@ def settings():
                 flash(err, "error")
             else:
                 pv = new_pv()
-                store().update_user(u["id"], pw_hash=generate_password_hash(new), pv=pv)
+                store().update_user(u["id"], pw_hash=hash_password(new), pv=pv)
                 session["pv"] = pv            # stay logged in here, every other device logs out
                 invalidate(u["id"])
                 flash("Password change ho gaya. Baaki devices se logout ho gaya.", "ok")
