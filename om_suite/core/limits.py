@@ -5,7 +5,7 @@ from flask import g, jsonify, request
 
 # login/dashboard ke liye baaki threads hamesha khaali rehte hain (total 12)
 _portal = threading.BoundedSemaphore(6)
-PORTAL_ENDPOINTS = {"branch.lookup", "customer.manual_search", "freight_audit.lookup", "om.manual_fetch"}
+PORTAL_ENDPOINTS = {"branch.lookup", "customer.manual_search", "freight_audit.lookup", "om.manual_fetch", "paid_topay.cn_lookup"}
 
 
 def acquire():
