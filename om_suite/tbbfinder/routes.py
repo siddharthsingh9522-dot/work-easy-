@@ -30,6 +30,7 @@ try:  # use the Windows certificate store (fixes SSL errors behind company proxi
 except Exception:
     pass
 
+from core import browser_fetch
 from core.auth import module_required
 from core.config import Config
 from core.security import csrf_token
@@ -155,10 +156,10 @@ def _describe_page(r):
 
 
 class PortalClient:
-    def __init__(self, url, cookie=''):
+    def __init__(self, url, cookie='', session=None):
         self.url = url
         parts = urlparse(url)
-        self.s = requests.Session()
+        self.s = session or requests.Session()
         self.s.headers.update({
             'User-Agent': UA,
             'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
@@ -263,7 +264,7 @@ BLOCK_MESSAGE = ('Portal baar-baar HTTP 403 Forbidden de raha hai (block / rate-
                  'to Cookie paste karke dekho ya portal admin se IP unblock karwao.')
 
 
-def run_job(rows, options, url, cookie):
+def run_job(rows, options, url, cookie, session=None):
     use_cache = bool(options.get('use_cache', True))
     ignore_inactive = bool(options.get('ignore_inactive', False))
     try:
@@ -295,7 +296,7 @@ def run_job(rows, options, url, cookie):
                     JOB.cached += 1
             else:
                 if client is None:
-                    client = PortalClient(url, cookie)
+                    client = PortalClient(url, cookie, session)
                     client.refresh()
                 try:
                     recs = [core.slim_record(x) for x in _search_with_backoff(client, sname, pace)]
@@ -438,7 +439,8 @@ def index():
 def tool_page():
     with open(os.path.join(WEB, 'index.html'), encoding='utf-8') as f:
         html = f.read().replace('="/static/', '="/tbb-finder/web/').replace('href="/api/', 'href="/tbb-finder/api/')
-    return html.replace('</head>', f'<meta name="csrf-token" content="{csrf_token()}"></head>', 1)
+    return html.replace('</head>', f'<meta name="csrf-token" content="{csrf_token()}">'
+                                  '<script src="/static/js/portal-bridge.js?v=1" defer></script></head>', 1)
 
 
 @bp.route('/web/<path:name>')
@@ -471,7 +473,8 @@ def api_settings():
 @bp.route('/api/test', methods=['POST'])
 def api_test():
     try:
-        PortalClient(SETTINGS['portal_url'], COOKIE['value']).search('ZZZZQQQ')
+        PortalClient(SETTINGS['portal_url'], COOKIE['value'],
+                     browser_fetch.session_for(current_app, g.user['email'])).search('ZZZZQQQ')
         return jsonify(ok=True, message='Portal connected - search form mila' + (' (cookie ke saath).' if COOKIE['value'] else ' (bina login/cookie ke).'))
     except PortalAuthError as e:
         return jsonify(ok=False, auth_needed=True, error='Portal ne login/session page diya. Browser me portal open karke Cookie copy-paste karo. [' + str(e) + ']')
@@ -495,7 +498,8 @@ def api_start():
             return jsonify(ok=False, error='Search already running'), 409
         JOB.reset()
         JOB.status, JOB.message = 'running', ''
-    threading.Thread(target=run_job, args=(rows, body.get('options') or {}, SETTINGS['portal_url'], COOKIE['value']), daemon=True).start()
+    threading.Thread(target=run_job, args=(rows, body.get('options') or {}, SETTINGS['portal_url'], COOKIE['value'],
+                                           browser_fetch.session_for(current_app, g.user['email'])), daemon=True).start()
     return jsonify(ok=True)
 
 

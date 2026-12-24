@@ -1,5 +1,6 @@
 """Branch Detail Finder - single lookup and bulk Excel (scrapes the internal OM branch page)."""
 import io
+import logging
 import os
 import random
 import re
@@ -10,7 +11,7 @@ import requests
 from bs4 import BeautifulSoup
 from flask import Blueprint, current_app, g, jsonify, render_template, request, send_file
 
-from core import jobs
+from core import browser_fetch, jobs
 from core.auth import module_required
 
 bp = Blueprint("branch", __name__, url_prefix="/branch")
@@ -31,6 +32,7 @@ def _active():
 
 def fetch_branch(session, url, code):
     """-> (row dict, None) or (None, reason).  Same scraping logic as the standalone branch_app."""
+    reason = "HTTP 403 Blocked / retries exhausted"
     for attempt in range(1, RETRY_COUNT + 1):
         try:
             r = session.post(url, data={"bname": "", "bcode": code, "ctrlcode": "", "state": "all", "submit": "Search"},
@@ -50,9 +52,10 @@ def fetch_branch(session, url, code):
                         return dict(zip(COLUMNS, [code] + cols[1:6])), None
             return None, "No data returned"
         except Exception as e:  # noqa: BLE001
-            current_app.logger.warning("branch fetch(%s) attempt %s failed: %s: %s", code, attempt, type(e).__name__, e)
+            logging.getLogger(__name__).warning("branch fetch(%s) attempt %s failed: %s: %s", code, attempt, type(e).__name__, e)
+            reason = str(e)
             time.sleep(2)
-    return None, "HTTP 403 Blocked / retries exhausted"
+    return None, reason
 
 
 @bp.route("/")
@@ -67,7 +70,7 @@ def lookup():
     code = (request.form.get("branch_code") or "").strip()
     if not code.isdigit():
         return jsonify(ok=False, error="Valid numeric branch code daalo.")
-    row, reason = fetch_branch(requests.Session(), current_app.config["BRANCH_URL"], code)
+    row, reason = fetch_branch(browser_fetch.session_for(current_app, g.user["email"]), current_app.config["BRANCH_URL"], code)
     return jsonify(ok=True, data=row) if row else jsonify(ok=False, error=reason or "Data nahi mila is code ke liye.")
 
 
@@ -82,11 +85,10 @@ def lookup_download():
                      mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
-def _bulk(job, path, url):
+def _bulk(job, path, url, session):
     df = pd.read_excel(path)
     codes = df.iloc[:, 0].dropna().astype(str).str.extract(r"(\d+)")[0].dropna().unique()[:MAX_CODES]
     job.progress(0, len(codes))
-    session = requests.Session()
     ok_rows, err_rows = [], []
     for code in codes:
         if job.stopped:
@@ -120,5 +122,6 @@ def bulk_start():
         return jsonify(ok=False, error="Sirf Excel (.xlsx / .xls) file."), 400
     path = jobs.save_upload(f, os.path.splitext(f.filename)[1].lower())
     url = current_app.config["BRANCH_URL"]
-    job = jobs.start(g.user["email"], "branch-bulk", lambda j: _bulk(j, path, url))
+    session = browser_fetch.session_for(current_app, g.user["email"])
+    job = jobs.start(g.user["email"], "branch-bulk", lambda j: _bulk(j, path, url, session))
     return jsonify(ok=True, job_id=job.id)

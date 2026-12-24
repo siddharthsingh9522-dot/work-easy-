@@ -19,6 +19,7 @@ from blueprints import jobs as jobs_bp
 from blueprints import mail as mail_bp
 from blueprints import om as om_bp
 from blueprints import main as main_bp
+from blueprints import browser_fetch as browser_fetch_bp
 from blueprints import paid_topay as ptp_bp
 from core import auth, limits, persist
 from core.config import Config
@@ -90,6 +91,7 @@ def create_app(config_overrides=None, store=None):
     app.register_blueprint(main_bp.bp)
     app.register_blueprint(admin_bp.bp)
     app.register_blueprint(ptp_bp.bp)
+    app.register_blueprint(browser_fetch_bp.bp)
     app.register_blueprint(dbp_bp.bp)
     app.register_blueprint(mail_bp.bp)
     app.register_blueprint(flows_bp.bp)

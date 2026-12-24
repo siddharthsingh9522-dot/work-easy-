@@ -1,4 +1,5 @@
 """Customer Search - manual search (name / codes / GST) and bulk Excel by booking-location code."""
+import logging
 import os
 import re
 import time
@@ -10,7 +11,7 @@ from bs4 import BeautifulSoup
 from flask import Blueprint, current_app, g, jsonify, render_template, request
 from openpyxl.utils import get_column_letter
 
-from core import jobs
+from core import browser_fetch, jobs
 from core.auth import module_required
 
 bp = Blueprint("customer", __name__, url_prefix="/customer")
@@ -66,7 +67,7 @@ def search_with_retry(session, url, code, job=None):
     try:
         rows, no_data = search_customer(session, url, blcode=code)
     except requests.RequestException as e:
-        current_app.logger.warning("customer search(%s) failed: %s: %s", code, type(e).__name__, e)
+        logging.getLogger(__name__).warning("customer search(%s) failed: %s: %s", code, type(e).__name__, e)
         rows, no_data = [], False
     if rows or no_data:
         return rows
@@ -152,19 +153,20 @@ def manual_search():
     if not any(v.strip() for v in fields.values()):
         return jsonify(ok=False, error="Kam se kam ek search field bharein."), 400
     try:
-        rows, _ = search_customer(requests.Session(), current_app.config["CUSTOMER_URL"], **fields)
+        rows, _ = search_customer(browser_fetch.session_for(current_app, g.user["email"]),
+                                  current_app.config["CUSTOMER_URL"], **fields)
         return jsonify(ok=True, rows=rows, columns=RESULT_COLUMNS)
     except requests.RequestException as e:
         return jsonify(ok=False, error=f"Portal se jawab nahi mila: {e}"), 502
 
 
-def _bulk(job, path, url):
+def _bulk(job, path, url, session):
     codes = read_customer_codes(path)[:MAX_CODES]
     os.remove(path)
     if not codes:
         raise ValueError("No customer codes found in the file")
     job.progress(0, len(codes))
-    session, results = requests.Session(), []
+    results = []
     for code in codes:
         if job.stopped:
             break
@@ -187,5 +189,6 @@ def bulk_start():
         return jsonify(ok=False, error="Sirf Excel (.xlsx) file."), 400
     path = jobs.save_upload(f, ".xlsx")
     url = current_app.config["CUSTOMER_URL"]
-    job = jobs.start(g.user["email"], "customer-bulk", lambda j: _bulk(j, path, url))
+    session = browser_fetch.session_for(current_app, g.user["email"])
+    job = jobs.start(g.user["email"], "customer-bulk", lambda j: _bulk(j, path, url, session))
     return jsonify(ok=True, job_id=job.id)

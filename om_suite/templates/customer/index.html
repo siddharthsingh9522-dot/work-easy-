@@ -27,7 +27,7 @@
     <div class="row-actions"><button class="btn ghost sm" id="pstop" type="button">⛔ Stop</button><span id="pdl"></span></div></div>
 </div>
 {% endblock %}
-{% block scripts %}<script src="{{ asset('js/lookup.js') }}"></script><script>
+{% block scripts %}<script src="{{ asset('js/lookup.js') }}"></script><script src="{{ asset('js/portal-bridge.js') }}"></script><script>
 (function () {
   function pane(n) { document.getElementById('pane-manual').hidden = n !== 'manual'; document.getElementById('pane-bulk').hidden = n !== 'bulk';
     document.querySelectorAll('.tab').forEach(function (t) { t.classList.toggle('active', t.getAttribute('data-tab') === n); }); }

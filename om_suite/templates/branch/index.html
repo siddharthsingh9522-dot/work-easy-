@@ -26,7 +26,7 @@
     <div class="row-actions"><button class="btn ghost sm" id="pstop" type="button">⛔ Stop</button><span id="pdl"></span></div></div>
 </div>
 {% endblock %}
-{% block scripts %}<script src="{{ asset('js/lookup.js') }}"></script><script>
+{% block scripts %}<script src="{{ asset('js/lookup.js') }}"></script><script src="{{ asset('js/portal-bridge.js') }}"></script><script>
 (function () {
   var COLS = ['BRANCH_CODE', 'BRANCH_NAME', 'ADDRESS', 'CONTROLLING_BRANCH', 'GST_NO'];
   function pane(n) { document.getElementById('pane-single').hidden = n !== 'single'; document.getElementById('pane-bulk').hidden = n !== 'bulk';
