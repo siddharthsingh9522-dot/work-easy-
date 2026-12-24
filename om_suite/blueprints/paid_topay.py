@@ -4,12 +4,14 @@ import re
 import time
 from datetime import datetime
 
+import requests
 from flask import Blueprint, Response, current_app, g, jsonify, render_template, request, url_for
 
 from core import bridge_queue as bq
 from core import insights
 from core.auth import module_required, store
 from core.modules import can_access
+from omauto import config as om_config
 
 bp = Blueprint("paid_topay", __name__, url_prefix="/paid-topay")
 
@@ -18,6 +20,22 @@ bp = Blueprint("paid_topay", __name__, url_prefix="/paid-topay")
 @module_required("paid_topay")
 def index():
     return render_template("modules/paid_topay.html")
+
+
+@bp.route("/api/cn/<code>")
+def cn_lookup(code):
+    """CN Query Tool ka New API. Browser se seedha call block hota hai, isliye server se (OM Automation jaisa)."""
+    if not g.user:
+        return jsonify(message="Login expire ho gaya - page refresh karke dobara login karein."), 401
+    if not can_access(g.user, "paid_topay"):
+        return jsonify(message="Is tool ka access nahi hai."), 403
+    if not re.fullmatch(r"\d{1,30}", code):
+        return jsonify(message="Invalid CN number"), 400
+    try:
+        r = requests.get(om_config.CN_API.format(code), headers=om_config.HEADERS, timeout=25)
+    except requests.RequestException as e:
+        return jsonify(message=f"CN server tak nahi pahunch paya: {e}"), 502
+    return Response(r.content, r.status_code, mimetype="application/json")
 
 
 @bp.route("/insights/api/card/<int:card_id>/query/json", methods=["POST"])
