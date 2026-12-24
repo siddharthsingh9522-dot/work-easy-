@@ -250,7 +250,8 @@ button.copy{margin-top:4px;padding:3px 10px;font-size:12px;border-color:currentC
 </dialog>
 
 <script>
-const API_NEW = "https://load.omone.in/utility-service/api/cn-status/";
+/* New API browser se seedha block hota hai, isliye app ke server ke through (file:// par seedha) */
+const API_NEW = location.protocol === "file:" ? "https://load.omone.in/utility-service/api/cn-status/" : "/paid-topay/api/cn/";
 const API_OLD = "https://scm.omlogistics.co.in/api/cncreation/Search-CNQuery";
 
 /* ---------- helpers ---------- */
@@ -636,9 +637,11 @@ async function fetchT(url, opts, ms){
 const RETRY_HTTP = new Set([429, 500, 502, 503, 504]);
 const netErr = e => (e && e.name === "AbortError") ? "Timeout (server ne jawab nahi diya)" : "Network/CORS error";
 async function fetchNew(cn, retries){
+  let busy = 0;
   for(let a = 0; ; a++){
     try{
       const res = await fetchT(API_NEW + encodeURIComponent(cn), {headers:{"Accept":"application/json"}});
+      if(res.status === 429 && busy++ < 40){ await sleep(700); a--; continue; }   // server slot khaali hone ka wait
       if(RETRY_HTTP.has(res.status) && a < retries){ await sleep(800 * (a + 1)); continue; }
       const j = await readJson(res);
       if(!res.ok || !j || j.status !== "success" || !j.data || !j.data.main)
