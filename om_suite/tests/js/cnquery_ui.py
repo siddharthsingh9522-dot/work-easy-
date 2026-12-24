@@ -9,9 +9,9 @@ PAGE = pathlib.Path(__file__).parents[2] / "static/modules/paid_topay/cnquery.ht
 
 def api(route):
     url = route.request.url
-    if url.startswith("https://page.test/"):
+    if url.startswith("https://page.test/") and "/api/cn/" not in url:
         return route.fulfill(body=PAGE.read_text(encoding="utf-8"), content_type="text/html")
-    if "cn-status/" in url:
+    if "/api/cn/" in url:
         cn = url.rsplit("/", 1)[1]
         main = {"cnNo": cn, "currentStatus": "Delivered", "lorryNo": "HR55A1234",
                 "vehicleTypeName" if cn.endswith("2") else "lorryType": "FTL" if cn.endswith("2") else "PART LOAD"}
