@@ -23,6 +23,7 @@ HEADERS = {
 RETRY_COUNT, TIMEOUT, DELAY_RANGE, BLOCK_COOLDOWN = 3, 12, (1.0, 2.0), 10
 COLUMNS = ["SEARCH_CODE", "BRANCH_CODE", "BRANCH_NAME", "ADDRESS", "CONTROLLING_BRANCH", "GST_NO"]
 MAX_CODES = 5000
+MAX_MATCHES = 500
 
 
 @bp.before_request
@@ -31,11 +32,17 @@ def _active():
 
 
 def fetch_branch(session, url, code):
-    """-> (row dict, None) or (None, reason).  Same scraping logic as the standalone branch_app."""
+    """-> (row dict, None) or (None, reason)."""
+    rows, reason = fetch_branches(session, url, code=code)
+    return (rows[0], None) if rows else (None, reason)
+
+
+def fetch_branches(session, url, code="", name=""):
+    """-> (matching rows, None) or ([], reason).  Same scraping logic as the standalone branch_app."""
     reason = "HTTP 403 Blocked / retries exhausted"
     for attempt in range(1, RETRY_COUNT + 1):
         try:
-            r = session.post(url, data={"bname": "", "bcode": code, "ctrlcode": "", "state": "all", "submit": "Search"},
+            r = session.post(url, data={"bname": name, "bcode": code, "ctrlcode": "", "state": "all", "submit": "Search"},
                              headers={**HEADERS, "Referer": url}, timeout=TIMEOUT)
             if r.status_code == 403:
                 time.sleep(BLOCK_COOLDOWN)
@@ -44,18 +51,19 @@ def fetch_branch(session, url, code):
                 time.sleep(2)
                 continue
             table = BeautifulSoup(r.text, "html.parser").find("table", class_="table")
+            rows = []
             if table:
                 tbody = table.find("tbody")
                 for tr in (tbody.find_all("tr") if tbody else []):
                     cols = [td.get_text(strip=True) for td in tr.find_all("td")]
                     if len(cols) >= 6 and cols[1]:
-                        return dict(zip(COLUMNS, [code] + cols[1:6])), None
-            return None, "No data returned"
+                        rows.append(dict(zip(COLUMNS, [code or name] + cols[1:6])))
+            return rows[:MAX_MATCHES], None if rows else "No data returned"
         except Exception as e:  # noqa: BLE001
-            logging.getLogger(__name__).warning("branch fetch(%s) attempt %s failed: %s: %s", code, attempt, type(e).__name__, e)
+            logging.getLogger(__name__).warning("branch fetch(%s) attempt %s failed: %s: %s", code or name, attempt, type(e).__name__, e)
             reason = str(e)
             time.sleep(2)
-    return None, reason
+    return [], reason
 
 
 @bp.route("/")
@@ -68,18 +76,25 @@ def index():
 @module_required("branch_finder")
 def lookup():
     code = (request.form.get("branch_code") or "").strip()
-    if not code.isdigit():
+    name = (request.form.get("branch_name") or "").strip()[:120]
+    if not code and not name:
+        return jsonify(ok=False, error="Branch code ya branch name daalo.")
+    if code and not code.isdigit():
         return jsonify(ok=False, error="Valid numeric branch code daalo.")
-    row, reason = fetch_branch(browser_fetch.session_for(current_app, g.user["email"]), current_app.config["BRANCH_URL"], code)
-    return jsonify(ok=True, data=row) if row else jsonify(ok=False, error=reason or "Data nahi mila is code ke liye.")
+    rows, reason = fetch_branches(browser_fetch.session_for(current_app, g.user["email"]), current_app.config["BRANCH_URL"],
+                                  code=code, name=name)
+    return jsonify(ok=True, data=rows[0], rows=rows) if rows else jsonify(ok=False, error=reason or "Data nahi mila.")
 
 
 @bp.route("/lookup/download", methods=["POST"])
 @module_required("branch_finder")
 def lookup_download():
-    row = {c: request.form.get(c, "") for c in COLUMNS}
+    values = [request.form.getlist(c) for c in COLUMNS]        # har match ki ek value per column
+    count = max(1, *(len(v) for v in values))
+    rows = [{c: (v[i] if i < len(v) else "") for c, v in zip(COLUMNS, values)} for i in range(count)]
+    row = rows[0]
     buf = io.BytesIO()
-    pd.DataFrame([row]).to_excel(buf, index=False)
+    pd.DataFrame(rows).to_excel(buf, index=False)
     buf.seek(0)
     return send_file(buf, as_attachment=True, download_name=f"branch_{re.sub(r'[^0-9A-Za-z]', '', row['SEARCH_CODE']) or 'result'}.xlsx",
                      mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
