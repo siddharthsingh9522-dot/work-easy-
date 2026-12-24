@@ -202,6 +202,16 @@ button.copy{margin-top:4px;padding:3px 10px;font-size:12px;border-color:currentC
         </div>
       </div>
       <div class="info" id="loadInfo">Abhi koi CN load nahi hua.</div>
+      <div id="cnPanel" hidden>
+        <div class="row">
+          <input type="search" id="cnFind" placeholder="List me CN dhoondo" aria-label="List me CN dhoondo">
+          <label><input type="checkbox" id="appendMode"> Nayi file/paste purani list me jodo</label>
+          <button type="button" id="copyCns">List copy karo</button>
+          <button type="button" id="copyFailed">Failed CN copy karo</button>
+          <button type="button" id="clearCns">List saaf karo</button>
+        </div>
+        <div id="cnChips" class="chips" style="margin:8px 0;max-height:150px;overflow:auto"></div>
+      </div>
       <div class="row">
         <div>
           <label class="f" for="conc">Ek saath kitne query</label>
@@ -209,7 +219,7 @@ button.copy{margin-top:4px;padding:3px 10px;font-size:12px;border-color:currentC
         </div>
         <button class="primary" id="startBtn" type="button" disabled>Status check karo</button>
         <button id="stopBtn" type="button" disabled>Roko</button>
-        <button id="retryBtn" type="button" disabled>Failed dobara try karo</button>
+        <button id="retryBtn" type="button" disabled>Bacha hua / Failed dobara</button>
       </div>
       <div class="banner" id="corsBanner" hidden></div>
     </section>
@@ -226,6 +236,7 @@ button.copy{margin-top:4px;padding:3px 10px;font-size:12px;border-color:currentC
           <summary>Columns</summary>
           <div class="menu" id="colMenu"></div>
         </details>
+        <select id="ltSel" aria-label="Lorry Type filter"><option value="">Lorry Type: Sab</option></select>
         <button id="exportBtn" type="button">Excel me download</button>
       </div>
       <div class="tablewrap"><table id="tbl"><thead></thead><tbody></tbody></table></div>
@@ -281,6 +292,12 @@ const money = n => { const x = Number(n); return (n === "" || n == null || isNaN
 const round2 = x => Math.round(x * 100) / 100;
 
 /* ---------- BILL: dono API ka bill data ek hi shape me ---------- */
+/* Lorry Type API me alag-alag naam se aa sakta hai (main ya challan ke andar) */
+const LT_RE = /(lorry|lry|vehicle|veh|truck|load)type(name|desc|description)?$/;
+function lorryTypeOf(d){
+  if(!d) return "";
+  return (d.main && d.main.lorryType) || F(d, /lorrytype(name|desc)?$/, /(lry|vehicle|veh|truck)type(name|desc)?$/, LT_RE) || "";
+}
 const hasBill = d => !!(d && d.bill && d.bill.billNo !== "" && d.bill.billNo != null);
 function mkBill(list){
   const byNo = new Map();
@@ -387,8 +404,8 @@ const COLS = [
   {k:"fov",        label:"FOV",             def:true, cls:"num", n:true, get:d=>d.freight && d.freight.cnFov},
   {k:"ddr",        label:"DDR No",          def:true, n:true, fmt:"0", get:d=>(d.ddr && d.ddr.ddrNo) || F(d,/ddrno$/)},
   {k:"lorry",      label:"Lorry No",        def:true, get:d=>d.main.lorryNo},
+  {k:"lorryType",  label:"Lorry Type",      def:true, get:d=>lorryTypeOf(d)},
   {k:"delDate",    label:"Delivery Date",   def:true, dt:"dt", get:d=>fmtDate(d.main.deliveryDate)},
-  {k:"lorryType",  label:"Lorry Type",      def:true, get:d=>d.main.lorryType},
   /* ---- naye (extra) columns: Excel me checkbox se on/off ---- */
   {k:"billAmt",    label:"Bill Amount",     def:true,  extra:true, cls:"num", n:true, fmt:MONEY, get:d=>d.bill && d.bill.total},
   {k:"billStat",   label:"Billing Status",  def:true,  extra:true, get:(d,r)=>billStatus(r)},
@@ -597,11 +614,12 @@ function rowText(r){
   if(r.state === "ok" && r.flat) s += " " + Object.values(r.flat).join(" ");
   return (r._s = s.toLowerCase());
 }
-let billF = "all";
+let billF = "all", ltF = "";
 function passes(r){
   const c = classify(r);
   if(filter !== "all" && (c === "loading" ? "queued" : c) !== filter) return false;
   if(billF !== "all" && (r.state !== "ok" || hasBill(r.data) !== (billF === "billed"))) return false;
+  if(ltF && (r.state !== "ok" || String(lorryTypeOf(r.data)) !== ltF)) return false;
   const q = query.trim().toLowerCase();
   return !q || rowText(r).includes(q);
 }
@@ -697,6 +715,11 @@ async function lookup(cn){
           r.billNote = b.ok || b.nodata ? "New aur Old dono API me bill nahi mila" : "New API me bill nahi mila; Old API check nahi ho paya (" + b.error + ")";
         }
       } else if(!hasBill(r.data)) r.billNote = "New API me bill nahi mila";
+      if(mode === "auto" && fallback && !lorryTypeOf(r.data)){
+        const b = await fetchOld(cn, 0);
+        const lt = b.ok ? lorryTypeOf(b.r.data) : "";
+        if(lt){ r.data.main.lorryType = lt; flatCache.delete(r.data); }
+      }
       return r;
     }
     tries.push({who:"New", ...a});
@@ -766,7 +789,7 @@ function detailHtml(r){
     ["CN Date", m.cnDate], ["From", m.source], ["To", m.destination], ["Consignor", m.consignor], ["Consignee", m.consignee],
     ["Billing party", m.billingParty], ["Freight mode", m.freightMode], ["Booking mode", m.bookingMode], ["Delivery mode", m.deliveryMode],
     ["Packages", m.pkg], ["Charged weight", m.chargedWeight], ["Actual weight", m.actualWeight], ["Goods value", m.grossValue],
-    ["Lorry no", m.lorryNo], ["Lorry type", m.lorryType], ["Delivery date", fmtDate(m.deliveryDate)], ["POD received", fmtDate(m.podRecDate)],
+    ["Lorry no", m.lorryNo], ["Lorry type", lorryTypeOf(d)], ["Delivery date", fmtDate(m.deliveryDate)], ["POD received", fmtDate(m.podRecDate)],
     ["Current branch", m.currentBranchName], ["EDD", m.edd], ["ETA", m.eta], ["Remarks", m.remarks],
     ["Delivery address", m.dlyAddress], ["Booking address", m.bookingAddress]
   ].map(([k, v]) => kv(k, v)).join("") + `</div>`;
@@ -844,19 +867,41 @@ function extractCn(v){
   const m = String(v ?? "").trim().match(CN_RE);
   return m ? m[0] : null;
 }
+const LIST_KEY = "cnq_list_v1";
+function saveList(){ try{ localStorage.setItem(LIST_KEY, JSON.stringify(cns)); }catch(e){} }
 function setCns(list, note){
-  const seen = new Set(), uniq = [];
-  let total = 0;
-  list.forEach(v => { const c = extractCn(v); if(!c) return; total++; if(!seen.has(c)){ seen.add(c); uniq.push(c); } });
-  cns = uniq;
-  results.clear();
-  $("#loadInfo").innerHTML = uniq.length
-    ? `<b>${uniq.length}</b> unique CN mile${total > uniq.length ? ` (${total - uniq.length} duplicate hata diye)` : ""}${note ? " &middot; " + esc(note) : ""}.`
+  if(running){ $("#loadInfo").textContent = "Check chal raha hai - pehle Roko dabao, phir list badlo."; return; }
+  const append = $("#appendMode").checked && cns.length;
+  const seen = new Set(append ? cns : []), added = [];
+  let total = 0, bad = 0;
+  list.forEach(v => {
+    if(String(v ?? "").trim() === "") return;
+    const c = extractCn(v);
+    if(!c){ bad++; return; }
+    total++;
+    if(!seen.has(c)){ seen.add(c); added.push(c); }
+  });
+  cns = append ? cns.concat(added) : added;
+  if(!append){ results.clear(); $("#resCard").hidden = true; }
+  const dup = total - added.length;
+  $("#loadInfo").innerHTML = cns.length
+    ? `<b>${cns.length}</b> unique CN list me${append ? ` (${added.length} naye jude)` : ""}${dup ? ` &middot; ${dup} duplicate hataye` : ""}${bad ? ` &middot; ${bad} bina number wali entry chhodi` : ""}${note ? " &middot; " + esc(note) : ""}.`
     : "Koi valid CN nahi mila. Column check karo (CN column me number hona chahiye).";
-  $("#startBtn").disabled = !uniq.length;
-  $("#retryBtn").disabled = true;
   $("#corsBanner").hidden = true;
-  $("#resCard").hidden = true;
+  listChanged();
+}
+function listChanged(){
+  saveList();
+  renderList();
+  if($("#resCard").hidden) syncButtons(); else render();
+}
+function renderList(){
+  $("#cnPanel").hidden = !cns.length;
+  const q = $("#cnFind").value.trim();
+  const match = cns.filter(c => !q || c.includes(q));
+  $("#cnChips").innerHTML = match.slice(0, 300).map(c =>
+    `<button type="button" class="chip" data-rm="${esc(c)}" title="List se hatao">${esc(c)} &times;</button>`).join("") +
+    (match.length > 300 ? `<span class="info">+ ${match.length - 300} aur (search karke dekho)</span>` : "");
 }
 function loadFile(file){
   const reader = new FileReader();
@@ -896,6 +941,7 @@ function pickColumn(){
 async function run(list){
   if(running || !list.length) return;
   running = true; stopFlag = false;
+  runStart = Date.now(); runDone = 0; runTotal = list.length;
   $("#corsBanner").hidden = true;
   list.forEach(cn => results.set(cn, {cn, state:"queued"}));
   $("#resCard").hidden = false;
@@ -909,6 +955,7 @@ async function run(list){
       const r = await lookup(cn);
       r.cn = cn;
       results.set(cn, r);
+      runDone++;
       scheduleRender();
     }
   }
@@ -931,6 +978,12 @@ function syncButtons(){
 
 /* ---------- BULK mode: rendering ---------- */
 let renderPending = false;
+let runStart = 0, runDone = 0, runTotal = 0;
+function etaText(){
+  if(!runDone) return "";
+  const left = Math.ceil((Date.now() - runStart) / runDone * (runTotal - runDone) / 1000);
+  return ` (lagbhag ${left >= 60 ? Math.ceil(left / 60) + " min" : left + " sec"} baaki)`;
+}
 function scheduleRender(){
   if(renderPending) return;
   renderPending = true;
@@ -943,7 +996,7 @@ function render(){
   const pct = all.length ? Math.round(done / all.length * 100) : 0;
   $("#progBar").style.width = pct + "%";
   const okN = all.filter(r => r.state === "ok").length, oldN = all.filter(r => r.state === "ok" && r.src !== "new").length;
-  $("#progText").textContent = `${done} / ${all.length} complete (${pct}%) - ${okN} me data mila` + (oldN ? ` (${oldN} me Old API ka data)` : "") + (running ? " - chal raha hai..." : "");
+  $("#progText").textContent = `${done} / ${all.length} complete (${pct}%) - ${okN} me data mila` + (oldN ? ` (${oldN} me Old API ka data)` : "") + (running ? " - chal raha hai..." + etaText() : "");
 
   const cnt = {all:all.length, delivered:0, transit:0, issue:0, other:0, error:0};
   all.forEach(r => { const c = classify(r); if(c in cnt && c !== "all") cnt[c]++; });
@@ -956,6 +1009,10 @@ function render(){
   all.forEach(r => { if(r.state === "ok"){ hasBill(r.data) ? billed++ : unbilled++; } });
   $("#billChips").innerHTML = [["all","Bill: Sab",all.length],["billed","Bill mila",billed],["unbilled","Bill nahi",unbilled]].map(([k, l, n]) =>
     `<button type="button" class="chip ${billF === k ? "on" : ""}" data-b="${k}">${l} <b>${n}</b></button>`).join("");
+
+  const types = [...new Set(all.filter(r => r.state === "ok").map(r => String(lorryTypeOf(r.data))).filter(Boolean))].sort();
+  if(ltF && !types.includes(ltF)) ltF = "";
+  $("#ltSel").innerHTML = `<option value="">Lorry Type: Sab</option>` + types.map(t => `<option value="${esc(t)}" ${t === ltF ? "selected" : ""}>${esc(t)}</option>`).join("");
 
   const cols = COLS.filter(c => visible.has(c.k));
   let rows = all.filter(passes);
@@ -1223,6 +1280,33 @@ $("#pasteBtn").addEventListener("click", () => {
   setCns($("#paste").value.split(/[\s,;]+/), "paste se");
 });
 $("#tplBtn").addEventListener("click", downloadTemplate);
+$("#cnFind").addEventListener("input", renderList);
+$("#cnChips").addEventListener("click", e => {
+  const b = e.target.closest("[data-rm]");
+  if(!b || running) return;
+  cns = cns.filter(c => c !== b.dataset.rm); results.delete(b.dataset.rm);
+  $("#loadInfo").innerHTML = `<b>${cns.length}</b> unique CN list me.`;
+  listChanged();
+});
+$("#clearCns").addEventListener("click", () => {
+  if(running) return;
+  cns = []; results.clear(); $("#resCard").hidden = true;
+  $("#loadInfo").textContent = "Abhi koi CN load nahi hua.";
+  listChanged();
+});
+function copyList(list, btn){
+  const label = btn.dataset.label || (btn.dataset.label = btn.textContent);
+  const done = t => { btn.textContent = t; setTimeout(() => btn.textContent = label, 1500); };
+  if(!list.length) return done("Kuch nahi hai");
+  navigator.clipboard.writeText(list.join("\n")).then(() => done(list.length + " copy ho gaye"), () => done("Copy nahi hua"));
+}
+$("#copyCns").addEventListener("click", e => copyList(cns, e.currentTarget));
+$("#copyFailed").addEventListener("click", e => copyList(cns.filter(c => (results.get(c) || {}).state === "error"), e.currentTarget));
+$("#ltSel").addEventListener("change", e => { ltF = e.target.value; render(); });
+try{
+  const old = JSON.parse(localStorage.getItem(LIST_KEY) || "[]");
+  if(Array.isArray(old) && old.length) setCns(old, "pichhli list wapas aayi");
+}catch(e){}
 $("#startBtn").addEventListener("click", () => { results.clear(); run(cns); });
 $("#stopBtn").addEventListener("click", () => { stopFlag = true; });
 $("#retryBtn").addEventListener("click", () => {
