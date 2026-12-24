@@ -120,3 +120,23 @@ def test_gr_auto_tile_links_out_when_url_set(app):
     do_signup(c, "Admin", "admin@x.com"); do_login(c, "admin@x.com")
     assert b'href="https://gr.example.com"' in c.get("/").data
     assert c.get("/m/gr_auto").headers["Location"] == "https://gr.example.com"
+
+
+def test_paid_topay_cn_proxy(app, admin, monkeypatch):
+    from blueprints import paid_topay
+
+    seen = {}
+
+    class Reply:
+        status_code, content = 200, b'{"status":"success"}'
+
+    def fake_get(url, **kw):
+        seen.update(url=url, **kw)
+        return Reply()
+
+    monkeypatch.setattr(paid_topay.requests, "get", fake_get)
+    assert app.test_client().get("/paid-topay/api/cn/123").status_code == 401
+    r = admin.get("/paid-topay/api/cn/5723261001502")
+    assert r.status_code == 200 and r.get_json() == {"status": "success"}
+    assert seen["url"].endswith("5723261001502") and seen["headers"]["Origin"] == "https://ops.omone.in"
+    assert admin.get("/paid-topay/api/cn/abc").status_code == 400
