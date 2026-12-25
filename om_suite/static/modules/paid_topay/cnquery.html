@@ -128,14 +128,32 @@ details.raw pre{background:var(--bg);border:1px solid var(--line);border-radius:
 .billbox .val.sm{font-size:15px;font-family:"Inter",system-ui,sans-serif}
 .billbox .side{margin-left:auto;text-align:right;font-size:12px}
 button.copy{margin-top:4px;padding:3px 10px;font-size:12px;border-color:currentColor;background:transparent;color:inherit}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+header{display:flex;gap:22px;align-items:center}
+.stage{flex:none;width:76px;height:84px;perspective:420px;position:relative}
+.cube{--h:23px;position:absolute;left:15px;top:12px;width:46px;height:46px;transform-style:preserve-3d;animation:spin 9s linear infinite}
+.cube i{position:absolute;inset:0;border:1px solid #8a5a24;background:linear-gradient(90deg,transparent 40%,#2563EB 40% 60%,transparent 60%),#d59a55}
+.cube i:nth-child(1){transform:translateZ(var(--h))}
+.cube i:nth-child(2){transform:rotateY(180deg) translateZ(var(--h))}
+.cube i:nth-child(3){transform:rotateY(90deg) translateZ(var(--h));filter:brightness(.82)}
+.cube i:nth-child(4){transform:rotateY(-90deg) translateZ(var(--h));filter:brightness(.82)}
+.cube i:nth-child(5){transform:rotateX(90deg) translateZ(var(--h));filter:brightness(1.18)}
+.cube i:nth-child(6){transform:rotateX(-90deg) translateZ(var(--h));filter:brightness(.65)}
+.shadow{position:absolute;left:16px;bottom:2px;width:44px;height:8px;border-radius:50%;background:rgba(0,0,0,.22);filter:blur(3px)}
+@keyframes spin{from{transform:rotateX(-24deg) rotateY(0)}to{transform:rotateX(-24deg) rotateY(360deg)}}
+body.busy .cube{animation:spin 1.3s linear infinite}
+details.opts{margin-top:12px}
+details.opts summary{cursor:pointer;color:var(--muted)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}.cube{animation:none!important;transform:rotateX(-24deg) rotateY(35deg)}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
+    <div class="stage" aria-hidden="true"><div class="cube"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="shadow"></div></div>
+    <div>
     <h1>CN Query Tool</h1>
     <p>Ek CN ka poora data dekho, ya Excel se bahut saare CN ek saath query karke result Excel me download karo.</p>
+    </div>
   </header>
 
   <section class="card">
@@ -143,6 +161,18 @@ button.copy{margin-top:4px;padding:3px 10px;font-size:12px;border-color:currentC
       <button class="tab on" type="button" role="tab" data-tab="single">Single CN</button>
       <button class="tab" type="button" role="tab" data-tab="bulk">Bulk (Excel)</button>
     </div>
+    <div id="pane-single">
+      <div class="row">
+        <div>
+          <label class="f" for="one">CN number</label>
+          <input type="text" id="one" inputmode="numeric" placeholder="5723261001502" style="width:240px">
+        </div>
+        <button class="primary" id="oneBtn" type="button">Search</button>
+      </div>
+      <div id="singleOut" hidden></div>
+    </div>
+    <details class="opts">
+      <summary>Settings</summary>
     <div class="row" style="margin:0 0 4px">
       <div>
         <label class="f" for="srcMode">Data kahan se lena hai</label>
@@ -159,18 +189,12 @@ button.copy{margin-top:4px;padding:3px 10px;font-size:12px;border-color:currentC
       <div>
         <label class="chk"><input type="checkbox" id="extraCols" checked> Excel me extra columns (Bill Amount, Status, POD, Transit Days...)</label>
       </div>
-    </div>
-
-    <div id="pane-single">
-      <div class="row">
-        <div>
-          <label class="f" for="one">CN number</label>
-          <input type="text" id="one" inputmode="numeric" placeholder="5723261001502" style="width:240px">
+            <div>
+          <label class="f" for="conc">Ek saath kitne query</label>
+          <select id="conc"><option>1</option><option>3</option><option selected>5</option><option>8</option><option>10</option></select>
         </div>
-        <button class="primary" id="oneBtn" type="button">Search</button>
-      </div>
-      <div id="singleOut" hidden></div>
     </div>
+    </details>
   </section>
 
   <div id="pane-bulk" hidden>
@@ -204,19 +228,13 @@ button.copy{margin-top:4px;padding:3px 10px;font-size:12px;border-color:currentC
       <div class="info" id="loadInfo">Abhi koi CN load nahi hua.</div>
       <div id="cnPanel" hidden>
         <div class="row">
-          <input type="search" id="cnFind" placeholder="List me CN dhoondo" aria-label="List me CN dhoondo">
           <label><input type="checkbox" id="appendMode"> Nayi file/paste purani list me jodo</label>
           <button type="button" id="copyCns">List copy karo</button>
           <button type="button" id="copyFailed">Failed CN copy karo</button>
           <button type="button" id="clearCns">List saaf karo</button>
         </div>
-        <div id="cnChips" class="chips" style="margin:8px 0;max-height:150px;overflow:auto"></div>
       </div>
       <div class="row">
-        <div>
-          <label class="f" for="conc">Ek saath kitne query</label>
-          <select id="conc"><option>1</option><option>3</option><option selected>5</option><option>8</option><option>10</option></select>
-        </div>
         <button class="primary" id="startBtn" type="button" disabled>Status check karo</button>
         <button id="stopBtn" type="button" disabled>Roko</button>
         <button id="retryBtn" type="button" disabled>Bacha hua / Failed dobara</button>
@@ -855,7 +873,9 @@ async function singleSearch(){
   if(!cn){ out.innerHTML = `<div class="banner">Valid CN number daalo.</div>`; return; }
   out.innerHTML = `<div class="info">CN ${esc(cn)} dhundh raha hoon...</div>`;
   $("#oneBtn").disabled = true;
+  document.body.classList.add("busy");
   const r = await lookup(cn);
+  document.body.classList.toggle("busy", running);
   r.cn = cn;
   $("#oneBtn").disabled = false;
   if(r.state === "error" && r.net){
@@ -900,11 +920,6 @@ function listChanged(){
 }
 function renderList(){
   $("#cnPanel").hidden = !cns.length;
-  const q = $("#cnFind").value.trim();
-  const match = cns.filter(c => !q || c.includes(q));
-  $("#cnChips").innerHTML = match.slice(0, 300).map(c =>
-    `<button type="button" class="chip" data-rm="${esc(c)}" title="List se hatao">${esc(c)} &times;</button>`).join("") +
-    (match.length > 300 ? `<span class="info">+ ${match.length - 300} aur (search karke dekho)</span>` : "");
 }
 function loadFile(file){
   const reader = new FileReader();
@@ -973,6 +988,7 @@ async function run(list){
   }
 }
 function syncButtons(){
+  document.body.classList.toggle("busy", running);
   $("#startBtn").disabled = running || !cns.length;
   $("#stopBtn").disabled = !running;
   const retryable = [...results.values()].some(r => r.state === "error" || r.state === "queued");
@@ -1283,14 +1299,6 @@ $("#pasteBtn").addEventListener("click", () => {
   setCns($("#paste").value.split(/[\s,;]+/), "paste se");
 });
 $("#tplBtn").addEventListener("click", downloadTemplate);
-$("#cnFind").addEventListener("input", renderList);
-$("#cnChips").addEventListener("click", e => {
-  const b = e.target.closest("[data-rm]");
-  if(!b || running) return;
-  cns = cns.filter(c => c !== b.dataset.rm); results.delete(b.dataset.rm);
-  $("#loadInfo").innerHTML = `<b>${cns.length}</b> unique CN list me.`;
-  listChanged();
-});
 $("#clearCns").addEventListener("click", () => {
   if(running) return;
   cns = []; results.clear(); $("#resCard").hidden = true;
