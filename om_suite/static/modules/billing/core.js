@@ -391,6 +391,8 @@
   };
   var SOURCE_LABEL = { adr: 'ADR', pod: 'NET POD' };
   var BCODE_PRIORITY = ['BCODE', 'BRANCHCODE', 'BRCODE', 'BCD', 'BRNCODE', 'BRCD', 'BRNCH', 'CODE'];
+  // LR export ke branch columns (B.CODE jaisa header na ho to). ADR sheet: ADR BRANCH pehle, NET POD sheet: BILL_BRANCH_CODE.
+  var BCODE_EXTRA = { adr: ['ADRBRANCH', 'BILLBRANCHCODE'], pod: ['BILLBRANCHCODE'] };
   var BILLING_PARTY_KEYWORDS = ['BILLINGPARTYNAME', 'BLLINGPARTYNAME', 'BILLINGPARTY', 'BLLINGPARTY', 'BILLINGCUSTOMERNAME',
     'BLLINGCUSTOMERNAME', 'BILLINGCUSTOMER', 'BLLINGCUSTOMER'];
   var PARTY_PRIORITY = ['PARTYNAME', 'CUSTOMERNAME', 'PARTY', 'CUSTOMER', 'PARTYCUSTOMER', 'ACCOUNTNAME', 'ACCOUNT', 'CUSTOMERPARTY'];
@@ -447,15 +449,16 @@
     return best;
   }
   /** overrides: {headerRow, bcodeCol, partyCol, nameCol, dateCol} (indices) win over auto-detection. */
-  function buildMeta(sheet, overrides) {
+  function buildMeta(sheet, overrides, kind) {
     overrides = overrides || {};
+    var bcodeList = BCODE_PRIORITY.concat(BCODE_EXTRA[kind] || []);
     var base = { sheet: sheet, range: null, aoa: [], headerRow: -1, bcodeCol: -1, partyCol: -1, nameCol: -1, dateCol: -1, headers: [], auto: {} };
     var ref = sheet['!ref'];
     if (!ref) return base;
     var parsed = sheetToAoa(sheet, false);
     var aoa = parsed.aoa, headerRow = overrides.headerRow;
     if (headerRow === undefined || headerRow === null) {
-      headerRow = findHeaderRow(aoa, [BCODE_PRIORITY], 40);
+      headerRow = findHeaderRow(aoa, [bcodeList], 40);
       if (headerRow === -1) {                                  // no B.CODE-like header: first non-empty row, user maps the columns
         headerRow = 0;
         while (headerRow < aoa.length && aoa[headerRow].every(function (c) { return isBlank(c); })) headerRow++;
@@ -466,7 +469,7 @@
     if (headerRow === -1) return meta;
     var hdr = aoa[headerRow];
     meta.headers = hdr.map(function (h, i) { return str(h).trim() || ('COL ' + (i + 1)); });
-    var autoB = findPrioritized(hdr, BCODE_PRIORITY);
+    var autoB = findPrioritized(hdr, bcodeList);
     var autoP = findBillingPartyColumn(aoa, headerRow);
     if (autoP === -1) autoP = findPrioritized(hdr, PARTY_PRIORITY);
     meta.auto = { bcodeCol: autoB, partyCol: autoP, nameCol: findPrioritized(hdr, BRANCH_NAME_KEYWORDS) };
@@ -483,7 +486,7 @@
     ['adr', 'pod'].forEach(function (kind) {
       var name = findSheetName(wb, kind);
       if (!name) { out.items.push({ ok: false, text: SOURCE_LABEL[kind] + ' sheet not found (looked for: ' + SHEET_ALIASES[kind].join(' / ') + ').' }); out.ok = false; return; }
-      var meta = buildMeta(wb.Sheets[name], overrides[kind]);
+      var meta = buildMeta(wb.Sheets[name], overrides[kind], kind);
       out[kind + 'Meta'] = meta; out[kind + 'Sheet'] = name;
       if (meta.bcodeCol === -1) {
         out.items.push({ ok: false, text: '"' + name + '": B.CODE column not identified - choose it below.' }); out.ok = false;
